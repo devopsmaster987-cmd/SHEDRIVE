@@ -46,6 +46,24 @@ async function authenticate(req, _res, next) {
   }
 }
 
+// Attaches req.user when a valid token is present, but never blocks the request.
+// Used by public helpers (like the support assistant) that personalize answers
+// for signed-in users while still working for visitors.
+async function optionalAuthenticate(req, _res, next) {
+  const token = bearerToken(req);
+  if (!token) return next();
+
+  try {
+    const payload = verifyAccessToken(token);
+    const user = await userRepository.findById(payload.sub);
+    if (user && !user.isBanned) req.user = user;
+  } catch {
+    // Invalid or expired tokens are treated as anonymous visitors.
+  }
+
+  return next();
+}
+
 function requireRole(...roles) {
   return (req, _res, next) => {
     if (!req.user) {
@@ -75,4 +93,4 @@ function requireVerified(req, _res, next) {
   );
 }
 
-module.exports = { authenticate, requireRole, requireVerified };
+module.exports = { authenticate, optionalAuthenticate, requireRole, requireVerified };

@@ -120,6 +120,15 @@ async function signup(req, res) {
     });
   }
 
+  // SheDrive is women-only: a male selfie is refused outright and no account,
+  // OTP or review entry is created for it.
+  if (face.available && face.gender === "male") {
+    throw new AppError(
+      "SheDrive is a women-only platform. This selfie appears to belong to a man, so we can't create an account.",
+      { status: 403, code: "GENDER_NOT_ELIGIBLE" }
+    );
+  }
+
   const autoApproved = face.available && face.decision === "auto_approved";
   const verificationStatus = autoApproved ? "approved" : "pending_review";
   const passwordHash = await bcrypt.hash(req.body.password, config.bcryptRounds);
@@ -291,6 +300,49 @@ async function login(req, res) {
       status: 403,
       code: "PHONE_NOT_VERIFIED",
       details: [{ field: "email", message: user.email }],
+    });
+  }
+
+  // Sign-in also passes through the face check: only women may obtain a token.
+  const selfie = req.files?.selfie?.[0];
+  if (!selfie) {
+    throw new AppError("Take a selfie so we can confirm it's you.", {
+      status: 422,
+      code: "SELFIE_REQUIRED",
+    });
+  }
+
+  const face = await faceClient.verifySelfie({
+    buffer: selfie.buffer,
+    mimetype: selfie.mimetype,
+  });
+
+  if (!face.available && face.invalid) {
+    throw new AppError("We could not read that selfie. Please take another photo.", {
+      status: 422,
+      code: "INVALID_SELFIE",
+    });
+  }
+
+  if (face.available && (face.decision === "no_face" || !face.faceDetected)) {
+    throw new AppError("We could not find a face in that selfie. Please retake it in good light.", {
+      status: 422,
+      code: "FACE_NOT_DETECTED",
+    });
+  }
+
+  // Fail closed: if the face service cannot answer, nobody gets in unchecked.
+  if (!face.available) {
+    throw new AppError("Face verification is unavailable right now. Please try again shortly.", {
+      status: 503,
+      code: "FACE_VERIFICATION_UNAVAILABLE",
+    });
+  }
+
+  if (face.gender !== "female") {
+    throw new AppError("SheDrive is a women-only platform. Only verified women can sign in.", {
+      status: 403,
+      code: "GENDER_NOT_ELIGIBLE",
     });
   }
 

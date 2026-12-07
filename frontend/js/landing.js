@@ -4,6 +4,7 @@ import ScrollTrigger from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 
 import { createCursor } from "./cursor.js";
+import { initSupportChat } from "./chatbot.js";
 import {
   isWebGLAvailable,
   detectQuality,
@@ -455,6 +456,7 @@ function boot() {
   initCursor();
   initCardSpotlights();
   initSmoothScroll();
+  initSupportChat();
 
   setProgress(8, "Booting the neon");
   // Give the browser one frame to paint the preloader before building geometry.

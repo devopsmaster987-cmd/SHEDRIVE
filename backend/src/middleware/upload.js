@@ -40,4 +40,6 @@ const signupUpload = upload.fields([
   { name: "licenseDoc", maxCount: 1 },
 ]);
 
-module.exports = { signupUpload };
+const loginUpload = upload.fields([{ name: "selfie", maxCount: 1 }]);
+
+module.exports = { signupUpload, loginUpload };

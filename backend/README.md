@@ -26,7 +26,7 @@ set in `docs/`.
 | POST | `/api/auth/signup` | Multipart signup: profile fields, `selfie`, and optional driver `licenseDoc` |
 | POST | `/api/auth/verify-otp` | Verify the 6-digit code and receive a JWT |
 | POST | `/api/auth/resend-otp` | Issue a fresh code for an unverified account |
-| POST | `/api/auth/login` | Email/password login; requires a verified phone |
+| POST | `/api/auth/login` | Multipart login: email, password, `selfie`; female face check + verified phone required |
 | GET | `/api/auth/me` | Current user for a bearer token |
 | GET | `/api/admin/stats` | City, safety, review and revenue statistics (admin only) |
 | GET | `/api/admin/users` | Search/filter accounts by role, status and text (admin only) |
@@ -129,7 +129,8 @@ Docker and a live MongoDB are required for true end-to-end integration.
 ```bash
 npm install
 cp .env.example .env
-npm run dev     # http://localhost:5000
+npm run dev     # http://localhost:5000 (needs MongoDB from Docker or a local install)
+npm run dev:local  # same, but manages a project-local MongoDB under .data/ (port 27018)
 npm run lint    # syntax-check backend JavaScript
 npm test        # Jest + Supertest
 npm run seed    # demo admin + pending review item

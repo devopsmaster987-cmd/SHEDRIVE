@@ -1,6 +1,6 @@
 const express = require("express");
 const asyncHandler = require("../utils/asyncHandler");
-const { signupUpload } = require("../middleware/upload");
+const { signupUpload, loginUpload } = require("../middleware/upload");
 const { validateBody } = require("../middleware/validate");
 const { authenticate } = require("../middleware/auth");
 const { authLimiter, loginLimiter, otpLimiter } = require("../middleware/rateLimits");
@@ -39,6 +39,7 @@ router.post(
 router.post(
   "/login",
   loginLimiter,
+  loginUpload,
   validateBody(loginSchema),
   asyncHandler(authController.login)
 );

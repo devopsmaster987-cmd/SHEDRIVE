@@ -138,8 +138,11 @@ Decision rules (`face-service/app/verify.py`):
 |---|---|
 | `no_face`, multiple faces, invalid image | Reject signup with a friendly retake message |
 | `auto_approved` (female and confidence >= threshold) | `verificationStatus = approved` |
-| `needs_review` (low confidence or not female) | `verificationStatus = pending_review` + review queue |
-| Face service unavailable or timeout | Fail safe: `pending_review` + review queue |
+| `needs_review` (female below the confidence threshold) | `verificationStatus = pending_review` + review queue |
+| Male face at signup | Reject with `403 GENDER_NOT_ELIGIBLE`; no account, OTP or review entry |
+| Male face at login | Reject with `403 GENDER_NOT_ELIGIBLE`; no token issued |
+| Face service unavailable (signup) | Fail safe: `pending_review` + review queue |
+| Face service unavailable (login) | Fail closed: `503 FACE_VERIFICATION_UNAVAILABLE`, no token |
 | Driver licence missing | 422 before any account is created |
 
 `requireVerified` blocks booking, offers, payments, ratings, SOS and online status until

@@ -13,6 +13,7 @@ const paymentRoutes = require("./routes/payments");
 const ratingRoutes = require("./routes/ratings");
 const sosRoutes = require("./routes/sos");
 const notificationRoutes = require("./routes/notifications");
+const supportRoutes = require("./routes/support");
 const adminRoutes = require("./routes/admin");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
 
@@ -61,6 +62,7 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api/ratings", ratingRoutes);
 app.use("/api/sos", sosRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/support", supportRoutes);
 app.use("/api/admin", adminRoutes);
 
 app.use(notFound);

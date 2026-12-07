@@ -192,11 +192,11 @@ describe("POST /api/auth/signup", () => {
     );
   });
 
-  test("queues manual review when the face service asks for a human", async () => {
+  test("queues manual review when a female selfie is below the confidence threshold", async () => {
     faceClient.verifySelfie.mockResolvedValue({
       available: true,
       faceDetected: true,
-      gender: "male",
+      gender: "female",
       confidence: 0.72,
       decision: "needs_review",
       embedding: Array.from({ length: 512 }, () => 0.2),
@@ -208,10 +208,28 @@ describe("POST /api/auth/signup", () => {
     expect(reviewRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({
         faceDecision: "needs_review",
-        facePrediction: "male",
+        facePrediction: "female",
         faceConfidenceScore: 0.72,
       })
     );
+  });
+
+  test("rejects a male selfie without creating an account or review entry", async () => {
+    faceClient.verifySelfie.mockResolvedValue({
+      available: true,
+      faceDetected: true,
+      gender: "male",
+      confidence: 0.98,
+      decision: "needs_review",
+      embedding: Array.from({ length: 512 }, () => 0.2),
+    });
+
+    const res = await signupRequest().expect(403);
+
+    expect(res.body.error.code).toBe("GENDER_NOT_ELIGIBLE");
+    expect(userRepository.create).not.toHaveBeenCalled();
+    expect(reviewRepository.create).not.toHaveBeenCalled();
+    expect(otpService.sendOtp).not.toHaveBeenCalled();
   });
 
   test("rejects a driver signup without a licence document before calling the face service", async () => {
@@ -402,17 +420,72 @@ describe("POST /api/auth/resend-otp", () => {
 });
 
 describe("POST /api/auth/login", () => {
-  test("logs in a verified user and returns a token", async () => {
+  function loginRequest() {
+    return request(app)
+      .post("/api/auth/login")
+      .field("email", "aisha@example.com")
+      .field("password", "secret123")
+      .attach("selfie", SELFIE, { filename: "selfie.jpg", contentType: "image/jpeg" });
+  }
+
+  test("logs in a verified user whose selfie passes the female face check", async () => {
+    const passwordHash = await bcrypt.hash("secret123", 4);
+    userRepository.findByEmail.mockResolvedValue(makeUser({ passwordHash }));
+
+    const res = await loginRequest().expect(200);
+
+    expect(res.body.data.token).toEqual(expect.any(String));
+    expect(res.body.data.user.email).toBe("aisha@example.com");
+    expect(faceClient.verifySelfie).toHaveBeenCalledWith(
+      expect.objectContaining({ mimetype: "image/jpeg" })
+    );
+  });
+
+  test("blocks a male selfie at sign-in", async () => {
+    const passwordHash = await bcrypt.hash("secret123", 4);
+    userRepository.findByEmail.mockResolvedValue(makeUser({ passwordHash }));
+    faceClient.verifySelfie.mockResolvedValue({
+      available: true,
+      faceDetected: true,
+      gender: "male",
+      confidence: 0.97,
+      decision: "needs_review",
+      embedding: Array.from({ length: 512 }, () => 0.2),
+    });
+
+    const res = await loginRequest().expect(403);
+
+    expect(res.body.error.code).toBe("GENDER_NOT_ELIGIBLE");
+    expect(res.body.data).toBeNull();
+  });
+
+  test("requires a selfie to log in", async () => {
     const passwordHash = await bcrypt.hash("secret123", 4);
     userRepository.findByEmail.mockResolvedValue(makeUser({ passwordHash }));
 
     const res = await request(app)
       .post("/api/auth/login")
-      .send({ email: "aisha@example.com", password: "secret123" })
-      .expect(200);
+      .field("email", "aisha@example.com")
+      .field("password", "secret123")
+      .expect(422);
 
-    expect(res.body.data.token).toEqual(expect.any(String));
-    expect(res.body.data.user.email).toBe("aisha@example.com");
+    expect(res.body.error.code).toBe("SELFIE_REQUIRED");
+    expect(faceClient.verifySelfie).not.toHaveBeenCalled();
+  });
+
+  test("fails closed when the face service is unreachable", async () => {
+    const passwordHash = await bcrypt.hash("secret123", 4);
+    userRepository.findByEmail.mockResolvedValue(makeUser({ passwordHash }));
+    faceClient.verifySelfie.mockResolvedValue({
+      available: false,
+      invalid: false,
+      reason: "face_service_unreachable",
+    });
+
+    const res = await loginRequest().expect(503);
+
+    expect(res.body.error.code).toBe("FACE_VERIFICATION_UNAVAILABLE");
+    expect(res.body.data).toBeNull();
   });
 
   test("blocks login until the phone is verified", async () => {

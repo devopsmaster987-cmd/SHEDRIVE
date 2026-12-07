@@ -694,7 +694,23 @@
 }
 
 #capture-btn {
-  margin-top: 0.75rem;
+  position: absolute;
+  left: 50%;
+  bottom: 3.4rem;
+  z-index: 6;
+  width: auto;
+  min-width: 190px;
+  margin: 0;
+  padding: 0.72rem 1.7rem;
+  transform: translateX(-50%);
+}
+
+#capture-btn:hover {
+  transform: translateX(-50%) translateY(-2px);
+}
+
+#capture-btn:active {
+  transform: translateX(-50%);
 }
 
 .selfie-meta {

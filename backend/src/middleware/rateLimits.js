@@ -36,4 +36,10 @@ const otpLimiter = limiter(
   "Too many verification attempts. Please wait a few minutes and try again."
 );
 
-module.exports = { authLimiter, loginLimiter, otpLimiter };
+const supportLimiter = limiter(
+  60,
+  "SUPPORT_RATE_LIMITED",
+  "You are sending messages too quickly. Please wait a moment and try again."
+);
+
+module.exports = { authLimiter, loginLimiter, otpLimiter, supportLimiter };

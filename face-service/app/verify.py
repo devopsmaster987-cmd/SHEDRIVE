@@ -8,6 +8,7 @@ the HTTP layer and unit tests do not require the full model runtime.
 from __future__ import annotations
 
 import logging
+import sys
 from io import BytesIO
 from typing import Any
 
@@ -17,6 +18,17 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from .config import settings
 
 logger = logging.getLogger("shedrive.face.verify")
+
+# DeepFace logs emoji (e.g. 🔍, ⚠️); a Windows cp1252 console raises
+# UnicodeEncodeError and aborts model downloads. Force UTF-8 so local runs
+# work like the Linux containers, regardless of import order.
+for _stream in (sys.stdout, sys.stderr):
+    _reconfigure = getattr(_stream, "reconfigure", None)
+    if _reconfigure is not None:
+        try:
+            _reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
 
 # Reject enormous decompression bombs before allocating pixel buffers.
 Image.MAX_IMAGE_PIXELS = settings.max_image_pixels

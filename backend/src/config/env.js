@@ -45,6 +45,15 @@ const config = {
     offerTtlSeconds: asNumber(process.env.RIDE_OFFER_TTL_SECONDS, 45),
     requestTtlMinutes: asNumber(process.env.RIDE_REQUEST_TTL_MINUTES, 10),
   },
+  // Optional AI support assistant. "local" uses the built-in policy engine;
+  // set an OpenAI-compatible provider plus a key to enable LLM answers.
+  support: {
+    provider: (process.env.SUPPORT_AI_PROVIDER || "local").toLowerCase(),
+    apiKey: process.env.SUPPORT_AI_API_KEY || process.env.OPENAI_API_KEY || "",
+    model: process.env.SUPPORT_AI_MODEL || "gpt-4o-mini",
+    baseUrl: (process.env.SUPPORT_AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, ""),
+    timeoutMs: asNumber(process.env.SUPPORT_AI_TIMEOUT_MS, 15000),
+  },
 };
 
 config.isProduction = config.nodeEnv === "production";

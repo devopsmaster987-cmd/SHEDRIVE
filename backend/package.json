@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node --require ./dns-fix.cjs src/server.js",
     "dev": "node --require ./dns-fix.cjs --watch src/server.js",
+    "dev:local": "node --require ./dns-fix.cjs scripts/dev-local.js",
     "test": "jest --runInBand",
     "lint": "node scripts/lint.js",
     "test:coverage": "jest --runInBand --coverage",
@@ -33,6 +34,7 @@
   },
   "devDependencies": {
     "jest": "^29.7.0",
+    "mongodb-memory-server": "^11.4.0",
     "socket.io-client": "^4.8.4",
     "supertest": "^7.0.0"
   },

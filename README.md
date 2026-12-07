@@ -145,13 +145,31 @@ Copy each `.env.example` to `.env`. Never commit real secrets.
   multiplier. Nearby drivers and rides are queried with MongoDB `$geoNear`; active drivers
   are excluded from new matches.
 
+## Support assistant
+
+Every page mounts a floating **SheDrive Guide** chat widget for riders and drivers. It
+answers policy and account-formation questions: signup steps, the selfie and phone checks,
+review status, bookings, fare negotiation, cancellations, payments, ratings, SOS and driver
+requirements. Answers can be personalized with the signed-in user's role and verification
+status.
+
+The backend exposes `GET /api/support/topics` and `POST /api/support/chat`. By default it
+uses a deterministic, offline policy knowledge base, so no API key is needed. Set
+`SUPPORT_AI_PROVIDER` (any OpenAI-compatible provider), `SUPPORT_AI_API_KEY` and optionally
+`SUPPORT_AI_MODEL` / `SUPPORT_AI_BASE_URL` in `backend/.env` to use a hosted LLM; if the LLM
+call fails it falls back to the local engine. The assistant is advisory only and never
+approves, bans, refunds or edits accounts.
+
 ## Auth and verification
 
 - Signup is multipart: profile fields, a selfie, and (for drivers) a licence document.
 - The backend calls the face service before creating the account. `no_face` returns a
-  friendly retake error; `needs_review` or an unavailable face service creates the
+  friendly retake error; a male face is refused with `403 GENDER_NOT_ELIGIBLE` and no
+  account is created; `needs_review` or an unavailable face service creates the
   account as `pending_review` and adds it to the admin queue; a confident female result
   is `approved`.
+- Login is multipart too: email, password and a selfie. Only a female face check returns
+  a token; a male face is refused and an unavailable face service fails closed (`503`).
 - Phone verification uses a 6-digit HMAC-hashed OTP. The `mock` provider prints the code
   in the backend log; Twilio/Fast2SMS adapters are stubs until configured.
 - No JWT is issued at signup. `POST /api/auth/verify-otp` marks the phone verified and

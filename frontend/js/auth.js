@@ -1,5 +1,6 @@
 import { api, getToken, setToken } from "./api.js";
 import { createScanEffect } from "./scanEffect.js";
+import { initSupportChat } from "./chatbot.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -20,6 +21,9 @@ const formAlertList = $("#form-alert-list");
 const formAlertAction = $("#form-alert-action");
 const driverFields = $("#driver-fields");
 const selfieInput = $("#selfie-input");
+const loginSelfieInput = $("#login-selfie-input");
+const loginCameraButton = $("#login-camera-btn");
+const loginSelfieStatus = $("#login-selfie-status");
 const licenseInput = $("#license-input");
 const licenseName = $("#license-name");
 const cameraButton = $("#camera-btn");
@@ -67,9 +71,11 @@ function setStageState(state) {
 }
 
 function setSelfieStatus(message, tone = "") {
-  selfieStatus.textContent = message;
-  selfieStatus.classList.toggle("is-ready", tone === "ready");
-  selfieStatus.classList.toggle("is-error", tone === "error");
+  for (const element of [selfieStatus, loginSelfieStatus]) {
+    element.textContent = message;
+    element.classList.toggle("is-ready", tone === "ready");
+    element.classList.toggle("is-error", tone === "error");
+  }
 }
 
 function setScanStatus(message) {
@@ -428,17 +434,25 @@ async function submitLogin(event) {
     errors.push({ field: "email", message: "Enter a valid email address." });
   }
   if (!password) errors.push({ field: "password", message: "Enter your password." });
+  if (!selfieFile) errors.push({ field: "selfie", message: "Take or upload a selfie to log in." });
 
   if (errors.length) {
-    for (const item of errors) markInvalid(loginForm, item.field);
+    if (errors.some((item) => item.field === "selfie")) {
+      setSelfieStatus("A selfie is needed for the sign-in face check.", "error");
+    }
     showFormAlert(errors);
     return;
   }
 
-  setBusy(loginSubmit, true, "Logging in…");
+  const data = new FormData();
+  data.append("email", email);
+  data.append("password", password);
+  data.append("selfie", selfieFile, selfieFile.name);
+
+  setBusy(loginSubmit, true, "Checking your face…");
 
   try {
-    const result = await api.post("/auth/login", { email, password });
+    const result = await api.post("/auth/login", data);
     setToken(result.token);
     showOutcome(result.user, { fresh: false });
   } catch (error) {
@@ -446,6 +460,16 @@ async function submitLogin(event) {
       pendingEmail = error.details?.[0]?.message || email;
       pendingPhone = "";
       openOtp("login");
+      return;
+    }
+    if (
+      error?.code === "GENDER_NOT_ELIGIBLE" ||
+      error?.code === "FACE_NOT_DETECTED" ||
+      error?.code === "INVALID_SELFIE"
+    ) {
+      resetSelfie();
+      setSelfieStatus(error.message, "error");
+      showFormAlert([{ field: "selfie", message: error.message }], "Face check failed");
       return;
     }
     showApiError(error, loginForm, "We couldn't log you in");
@@ -809,6 +833,8 @@ function bindModal() {
 }
 
 function init() {
+  initSupportChat();
+
   $$(".mode-btn, [data-mode]").forEach((button) => {
     button.addEventListener("click", (event) => {
       event.preventDefault();
@@ -841,11 +867,18 @@ function init() {
   }
 
   cameraButton.addEventListener("click", startCamera);
+  loginCameraButton.addEventListener("click", startCamera);
   captureButton.addEventListener("click", captureSelfie);
 
   selfieInput.addEventListener("change", () => {
     const file = selfieInput.files?.[0];
     selfieInput.value = "";
+    if (file) applySelfie(file, "Uploaded selfie");
+  });
+
+  loginSelfieInput.addEventListener("change", () => {
+    const file = loginSelfieInput.files?.[0];
+    loginSelfieInput.value = "";
     if (file) applySelfie(file, "Uploaded selfie");
   });
 

@@ -45,3 +45,4 @@ tmp/
 uploads/
 *.tmp
 backend/storage/
+backend/.data/

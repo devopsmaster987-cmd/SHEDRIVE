@@ -195,9 +195,8 @@ whether an account exists. The old code is deleted and replaced.
 
 ### POST /api/auth/login
 
-```json
-{ "email": "aisha@example.com", "password": "Example123" }
-```
+Multipart form: `email`, `password` and a `selfie` (JPEG/PNG, 5 MB). The selfie is
+checked by the face service before any token is issued; only a female face passes.
 
 ```json
 {
@@ -209,7 +208,9 @@ whether an account exists. The old code is deleted and replaced.
 }
 ```
 
-Errors: `401 INVALID_CREDENTIALS`, `403 PHONE_NOT_VERIFIED`, `403 ACCOUNT_SUSPENDED`.
+Errors: `401 INVALID_CREDENTIALS`, `403 PHONE_NOT_VERIFIED`, `403 ACCOUNT_SUSPENDED`,
+`422 SELFIE_REQUIRED`, `422 FACE_NOT_DETECTED`, `403 GENDER_NOT_ELIGIBLE`,
+`503 FACE_VERIFICATION_UNAVAILABLE`.
 
 ### GET /api/auth/me
 
@@ -535,7 +536,39 @@ The emergency-contact adapter is a demo and sends nothing externally.
 }
 ```
 
-## 11. Admin
+## 11. Support assistant
+
+Public, policy-aware chat used by the in-app guide. Authentication is optional: a valid
+token personalizes account-status answers, while visitors can still use it. Calls are
+rate-limited to 60 per 15 minutes per IP (`SUPPORT_RATE_LIMITED`).
+
+| Method | Path | Body | Description |
+|---|---|---|---|
+| GET | `/api/support/topics` | - | Greeting, starter suggestions and topic list |
+| POST | `/api/support/chat` | `{ message, history?, topic? }` | One reply from the policy engine or LLM |
+
+`history` is an array of up to 12 `{ role: "user" \| "assistant", content }` items.
+`topic` echoes the previous reply's topic so a follow-up such as "what about fees?"
+stays on the same subject.
+
+```json
+{
+  "success": true,
+  "data": {
+    "reply": "Creating an account takes four steps: ...",
+    "topic": "account-create",
+    "suggestions": ["What does the selfie check do?", "My account is under review"],
+    "source": "local"
+  }
+}
+```
+
+By default the answer comes from the built-in policy knowledge base (`source: "local"`).
+Set `SUPPORT_AI_PROVIDER` to an OpenAI-compatible provider and `SUPPORT_AI_API_KEY` to use
+a hosted model (`source: "ai"`); if that call fails the local engine answers instead. The
+assistant is advisory only and never approves, unban, refund, or edit accounts.
+
+## 12. Admin
 
 All admin routes require `role = admin`.
 
@@ -621,7 +654,7 @@ admin JWT. Rejecting a licence sets the driver offline and notifies them.
 Resolving an already-resolved alert returns `409 SOS_ALREADY_RESOLVED`. Every update
 notifies the member and broadcasts `sos:updated` to the member and admins.
 
-## 12. Socket.IO
+## 13. Socket.IO
 
 Connect with a JWT:
 
@@ -659,7 +692,7 @@ Rooms:
 
 When `REDIS_URL` is set, the Redis adapter shares rooms across backend replicas.
 
-## 13. Error codes
+## 14. Error codes
 
 | HTTP | Code | Meaning |
 |---|---|---|
@@ -688,7 +721,7 @@ When `REDIS_URL` is set, the Redis adapter shares rooms across backend replicas.
 | 500 | `INTERNAL_ERROR` | Unexpected server failure |
 | 503 | `NOT_READY` | MongoDB not connected |
 
-## 14. cURL examples
+## 15. cURL examples
 
 ```bash
 # Login

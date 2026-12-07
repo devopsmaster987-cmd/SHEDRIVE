@@ -1,4 +1,5 @@
 import { api, getToken, setToken } from "./api.js";
+import { initSupportChat } from "./chatbot.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -407,6 +408,7 @@ export async function bootPage({ roles = [] } = {}) {
   renderShell(user);
   showStatusBanner(user);
   document.documentElement.dataset.role = user.role;
+  initSupportChat();
 
   const loader = $("#app-loading");
   const content = $("#app-content");
