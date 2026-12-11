@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Join SheDrive with a private in-memory selfie check, phone verification, and a human review fallback."
+      content="Join SheDrive with a private in-memory selfie check, email verification, and a human review fallback."
     />
     <meta name="theme-color" content="#05030f" />
     <link
@@ -150,7 +150,7 @@
                 <span class="step-index">01</span>
                 <div>
                   <h3>Your details</h3>
-                  <p>Use a phone number you can verify now.</p>
+                  <p>Use an email address you can check now.</p>
                 </div>
               </div>
 
@@ -363,9 +363,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
         </button>
 
-        <p class="eyebrow">Phone check</p>
+        <p class="eyebrow">Email check</p>
         <h2 id="otp-title">Enter your code</h2>
-        <p class="otp-copy" id="otp-copy">We sent a 6-digit code to the phone on file.</p>
+        <p class="otp-copy" id="otp-copy">We sent a 6-digit code to your email address.</p>
 
         <form id="otp-form" novalidate>
           <div class="otp-inputs" id="otp-inputs" aria-label="6-digit verification code">
@@ -382,7 +382,7 @@
             <ul id="otp-alert-list"></ul>
           </div>
 
-          <button type="submit" class="btn btn-primary btn-block" id="otp-submit">Verify phone</button>
+          <button type="submit" class="btn btn-primary btn-block" id="otp-submit">Verify email</button>
         </form>
 
         <div class="otp-foot">

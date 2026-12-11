@@ -107,7 +107,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('201 created', () => pm.response.to.have.status(201));",
-                  "pm.test('OTP required', () => pm.expect(pm.response.json().data.phoneVerificationRequired).to.eql(true));"
+                  "pm.test('OTP required', () => pm.expect(pm.response.json().data.emailVerificationRequired).to.eql(true));"
                 ]
               }
             }

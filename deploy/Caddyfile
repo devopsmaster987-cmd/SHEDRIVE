@@ -1,0 +1,14 @@
+# Caddy reverse proxy for abdulsamad.shop.
+# Install Caddy on the host, copy this to /etc/caddy/Caddyfile, then:
+#   sudo systemctl restart caddy
+# Caddy obtains and renews the HTTPS certificates automatically.
+# The frontend nginx container already proxies /api and /socket.io to the backend.
+
+abdulsamad.shop {
+	encode gzip zstd
+	reverse_proxy 127.0.0.1:8080
+}
+
+www.abdulsamad.shop {
+	redir https://abdulsamad.shop{uri} permanent
+}

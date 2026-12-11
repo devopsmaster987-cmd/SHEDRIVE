@@ -1,0 +1,22 @@
+# Production overlay: only the frontend is reachable from the host, and only
+# on localhost where Caddy terminates HTTPS. Mongo, the backend and the face
+# service stay on the private Docker network.
+#
+# Requires Docker Compose v2.24.4+ for the !reset / !override tags.
+# Apply together with the base file:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+name: shedrive
+
+services:
+  mongo:
+    ports: !reset null
+
+  backend:
+    ports: !reset null
+
+  face-service:
+    ports: !reset null
+
+  frontend:
+    ports: !override
+      - "127.0.0.1:8080:80"

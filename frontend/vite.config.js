@@ -6,6 +6,9 @@ export default defineConfig({
   base: "/",
   server: {
     port: 5173,
+    // Allow the public domain and Cloudflare quick-tunnel hosts (Vite otherwise
+    // rejects requests whose Host header is not localhost).
+    allowedHosts: ["abdulsamad.shop", ".abdulsamad.shop", ".trycloudflare.com"],
     proxy: {
       "/api": {
         target: "http://localhost:5000",

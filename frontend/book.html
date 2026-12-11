@@ -104,6 +104,25 @@
               <span class="map-toolbar-note" id="map-mode-note"><i aria-hidden="true"></i>Tap the map for pickup</span>
             </div>
 
+            <div class="map-search" id="map-search">
+              <div class="map-search-bar">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.7" /><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
+                <input
+                  id="map-search-input"
+                  type="search"
+                  autocomplete="off"
+                  placeholder="Search the map for a landmark or address"
+                  aria-label="Search the map"
+                  aria-controls="map-search-results"
+                  aria-expanded="false"
+                />
+                <button type="button" class="map-search-clear" id="map-search-clear" aria-label="Clear map search" hidden>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
+                </button>
+              </div>
+              <ul class="map-search-results" id="map-search-results" role="listbox" aria-label="Map search results" hidden></ul>
+            </div>
+
             <h2 class="sr-only" id="map-title">Ride route map</h2>
             <div class="map-canvas" id="booking-map" aria-label="Interactive map for pickup and drop"></div>
 

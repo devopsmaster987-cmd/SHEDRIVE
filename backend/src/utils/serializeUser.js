@@ -11,6 +11,7 @@ function serializeUser(user) {
     role: raw.role,
     verificationStatus: raw.verificationStatus,
     phoneVerified: Boolean(raw.phoneVerified),
+    emailVerified: Boolean(raw.emailVerified || raw.phoneVerified),
     emergencyContacts: Array.isArray(raw.emergencyContacts)
       ? raw.emergencyContacts.map((contact) => ({
           name: contact.name,

@@ -61,6 +61,7 @@ function adminUserPayload(raw) {
     role: raw.role,
     verificationStatus: raw.verificationStatus,
     phoneVerified: Boolean(raw.phoneVerified),
+    emailVerified: Boolean(raw.emailVerified || raw.phoneVerified),
     walletBalance: Number(raw.walletBalance) || 0,
     isBanned: Boolean(raw.isBanned),
     moderationReason: raw.moderationReason || "",

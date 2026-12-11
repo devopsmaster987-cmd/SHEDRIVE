@@ -23,7 +23,8 @@ const paymentSchema = new mongoose.Schema(
     },
     amount: { type: Number, required: true, min: 0 },
     currency: { type: String, default: "INR" },
-    method: { type: String, enum: ["cash", "wallet"], required: true },
+    method: { type: String, enum: ["cash", "wallet", "jazzcash", "transfer"], required: true },
+    provider: { type: String, default: "internal" },
     status: {
       type: String,
       enum: ["pending", "paid", "failed"],
@@ -31,6 +32,10 @@ const paymentSchema = new mongoose.Schema(
       index: true,
     },
     reference: { type: String, required: true, unique: true, trim: true },
+    // Transaction ID the rider enters for a manual wallet/bank transfer.
+    providerReference: { type: String, default: null, trim: true },
+    gatewayResponseCode: { type: String, default: null },
+    gatewayMessage: { type: String, default: null },
     paidAt: { type: Date, default: Date.now },
   },
   { timestamps: true }

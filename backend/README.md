@@ -2,7 +2,7 @@
 
 Express API for SheDrive. Phase 1 added the application scaffold, standard JSON response
 envelope, security headers, CORS allow-list, Prometheus metrics and health endpoint.
-Phase 2 integrated the face-verification service. Phase 3 adds signup, phone OTP,
+Phase 2 integrated the face-verification service. Phase 3 adds signup, email OTP,
 JWT login, role guards and the admin review queue. Phase 4 adds rider profile and
 emergency contacts, fare estimation, nearby-driver discovery, driver dashboard,
 earnings, online status and live location updates. Phase 5 adds ride requests,
@@ -26,7 +26,7 @@ set in `docs/`.
 | POST | `/api/auth/signup` | Multipart signup: profile fields, `selfie`, and optional driver `licenseDoc` |
 | POST | `/api/auth/verify-otp` | Verify the 6-digit code and receive a JWT |
 | POST | `/api/auth/resend-otp` | Issue a fresh code for an unverified account |
-| POST | `/api/auth/login` | Multipart login: email, password, `selfie`; female face check + verified phone required |
+| POST | `/api/auth/login` | Multipart login: email, password, `selfie`; female face check + verified email required |
 | GET | `/api/auth/me` | Current user for a bearer token |
 | GET | `/api/admin/stats` | City, safety, review and revenue statistics (admin only) |
 | GET | `/api/admin/users` | Search/filter accounts by role, status and text (admin only) |
@@ -71,12 +71,15 @@ set in `docs/`.
 Signup fields: `name`, `email`, `phone`, `password`, `role` (`rider`/`driver`),
 `vehicleType` and `plateNumber` for drivers, plus `licenseDoc` (PDF/JPEG/PNG, 5 MB max).
 `selfie` must be JPEG/PNG, 5 MB max. Successful signup returns `201` with
-`phoneVerificationRequired: true` and **no token**; the token is issued only after
+`emailVerificationRequired: true` and **no token**; the token is issued only after
 `verify-otp`.
 
 OTP defaults: 6 digits, HMAC-hashed with the JWT secret, 10-minute expiry, 5 attempts.
-The `mock` provider prints the code to the backend log. Twilio and Fast2SMS adapters are
-explicit stubs until credentials are configured.
+Codes are delivered by **email**, never SMS. The `mock` provider prints the code to the
+backend log for local development. Set `OTP_PROVIDER=smtp` plus the `SMTP_*` values in
+`.env` to send real mail through any relay (Brevo, Resend, Mailjet, Mailtrap, Gmail).
+For inbox placement, verify your sending domain at the provider and add its SPF, DKIM
+and DMARC DNS records; no provider can guarantee the inbox without them.
 
 Fare defaults live in `.env.example`: base `40`, per-km `14`, road factor `1.25`,
 minimum `50`, and vehicle multipliers Car `1`, Auto `0.72`, Bike `0.55`. A straight-line

@@ -34,7 +34,7 @@ async function issueOtp(user) {
   });
 
   try {
-    await otpService.sendOtp({ phone: user.phone, code });
+    await otpService.sendOtp({ email: user.email, name: user.name, code });
   } catch (error) {
     await otpRepository.deleteForUser(user._id).catch(() => {});
     throw error;
@@ -191,7 +191,8 @@ async function signup(req, res) {
     success: true,
     data: {
       user: serializeUser(user),
-      phoneVerificationRequired: true,
+      phoneVerificationRequired: false,
+      emailVerificationRequired: true,
       otpExpiresInSeconds: otpExpirySeconds(),
       reviewRequired: !autoApproved,
     },
@@ -210,10 +211,10 @@ async function verifyOtp(req, res) {
     });
   }
 
-  if (user.phoneVerified) {
-    throw new AppError("Your phone is already verified. Please log in.", {
+  if (user.emailVerified) {
+    throw new AppError("Your email is already verified. Please log in.", {
       status: 409,
-      code: "PHONE_ALREADY_VERIFIED",
+      code: "EMAIL_ALREADY_VERIFIED",
     });
   }
 
@@ -250,8 +251,8 @@ async function verifyOtp(req, res) {
   }
 
   await otpRepository.deleteForUser(user._id);
-  const updated = await userRepository.updateById(user._id, { phoneVerified: true });
-  const verifiedUser = updated || { ...user, phoneVerified: true };
+  const updated = await userRepository.updateById(user._id, { emailVerified: true });
+  const verifiedUser = updated || { ...user, emailVerified: true };
   const token = signAccessToken(verifiedUser);
 
   res.json({
@@ -265,7 +266,7 @@ async function resendOtp(req, res) {
   otpService.assertOtpProviderReady();
 
   const user = await userRepository.findByEmail(req.body.email);
-  if (user && !user.phoneVerified) {
+  if (user && !user.emailVerified) {
     await issueOtp(user);
   }
 
@@ -295,10 +296,10 @@ async function login(req, res) {
     });
   }
 
-  if (!user.phoneVerified) {
-    throw new AppError("Verify your phone number to log in.", {
+  if (!user.emailVerified && !user.phoneVerified) {
+    throw new AppError("Verify your email address to log in.", {
       status: 403,
-      code: "PHONE_NOT_VERIFIED",
+      code: "EMAIL_NOT_VERIFIED",
       details: [{ field: "email", message: user.email }],
     });
   }

@@ -221,7 +221,7 @@ Verified during Phase 10:
 Remaining risks (documented, not hidden):
 
 - No liveness/anti-spoof check on selfies.
-- The demo OTP provider logs codes; not suitable for production.
+- The demo OTP provider logs codes; production uses an SMTP relay (email OTP) with a verified sending domain.
 - Payments and SOS dispatch are mocks.
 - `/metrics` is publicly reachable in the demo cluster; restrict it at the load balancer
   for a real deployment.

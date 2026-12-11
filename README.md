@@ -110,7 +110,7 @@ to the same origin in development and production.
 Copy each `.env.example` to `.env`. Never commit real secrets.
 
 - `.env.example` - Compose JWT secret and allowed browser origins.
-- `backend/.env.example` - port, MongoDB URI, CORS origins, required JWT secret, optional Redis URL for multi-replica Socket.IO, OTP provider/expiry/attempts, bcrypt rounds, storage directory, face-service URL, fare rules and ride matching TTLs/radius.
+- `backend/.env.example` - port, MongoDB URI, CORS origins, required JWT secret, optional Redis URL for multi-replica Socket.IO, email OTP provider/expiry/attempts (SMTP settings), bcrypt rounds, storage directory, face-service URL, fare rules and ride matching TTLs/radius.
 - `face-service/.env.example` - confidence threshold, upload limit, embedding model, ONNX backend, preload and concurrency limits.
 
 ## Rider and driver ride flow
@@ -170,10 +170,11 @@ approves, bans, refunds or edits accounts.
   is `approved`.
 - Login is multipart too: email, password and a selfie. Only a female face check returns
   a token; a male face is refused and an unavailable face service fails closed (`503`).
-- Phone verification uses a 6-digit HMAC-hashed OTP. The `mock` provider prints the code
-  in the backend log; Twilio/Fast2SMS adapters are stubs until configured.
-- No JWT is issued at signup. `POST /api/auth/verify-otp` marks the phone verified and
-  returns the token; login is blocked with `PHONE_NOT_VERIFIED` until then.
+- Email verification uses a 6-digit HMAC-hashed OTP sent by email (never SMS). The
+  `mock` provider prints the code in the backend log; set `OTP_PROVIDER=smtp` with the
+  `SMTP_*` values for real delivery through Brevo, Resend, Mailjet or Gmail.
+- No JWT is issued at signup. `POST /api/auth/verify-otp` marks the email verified and
+  returns the token; login is blocked with `EMAIL_NOT_VERIFIED` until then.
 - `npm run seed` in `backend/` creates the demo admin, review account, rider, three
   drivers and sample completed rides.
 

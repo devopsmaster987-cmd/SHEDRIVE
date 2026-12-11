@@ -31,6 +31,7 @@ const userSchema = new mongoose.Schema(
       default: "pending",
       index: true,
     },
+    emailVerified: { type: Boolean, default: false },
     phoneVerified: { type: Boolean, default: false },
     emergencyContacts: { type: [emergencyContactSchema], default: [] },
     walletBalance: { type: Number, default: 0, min: 0 },

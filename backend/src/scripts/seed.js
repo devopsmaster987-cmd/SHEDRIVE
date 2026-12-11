@@ -67,6 +67,7 @@ async function ensureUser({ name, email, phone, password, role, verificationStat
     passwordHash: await bcrypt.hash(password, config.bcryptRounds),
     role,
     verificationStatus,
+    emailVerified: true,
     phoneVerified: true,
     emergencyContacts,
   });
@@ -98,6 +99,7 @@ async function seedAdmin() {
     passwordHash: await bcrypt.hash(ADMIN_PASSWORD, config.bcryptRounds),
     role: "admin",
     verificationStatus: "approved",
+    emailVerified: true,
     phoneVerified: true,
   });
 
@@ -116,6 +118,7 @@ async function seedDemoReview() {
       passwordHash: await bcrypt.hash(DEMO_REVIEW_PASSWORD, config.bcryptRounds),
       role: "rider",
       verificationStatus: "pending_review",
+      emailVerified: true,
       phoneVerified: true,
       faceEmbedding: Array.from({ length: 512 }, () => 0),
     });

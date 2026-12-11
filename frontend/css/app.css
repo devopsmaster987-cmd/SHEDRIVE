@@ -816,6 +816,129 @@ body.app-page::before {
   margin: auto;
 }
 
+/* Address autocomplete + map search */
+.route-suggestions,
+.map-search-results {
+  list-style: none;
+  margin: 0;
+  padding: 0.3rem;
+  border: 1px solid rgba(201, 184, 255, 0.18);
+  border-radius: var(--radius-md);
+  background: rgba(8, 4, 24, 0.97);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(16px);
+}
+
+.route-suggestions {
+  position: absolute;
+  z-index: 900;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.suggestion-item {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 0;
+  border-radius: calc(var(--radius-md) - 4px);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.suggestion-item span {
+  display: block;
+  font-size: 0.8rem;
+}
+
+.suggestion-item small {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--text-dim);
+  font-size: 0.66rem;
+  line-height: 1.3;
+}
+
+.suggestion-item:hover,
+.suggestion-item.is-active {
+  background: rgba(79, 240, 255, 0.1);
+}
+
+.map-search {
+  position: relative;
+  z-index: 600;
+  margin: 0 0.35rem 0.6rem;
+}
+
+.map-search-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid rgba(201, 184, 255, 0.16);
+  border-radius: var(--radius-pill);
+  background: rgba(7, 3, 20, 0.66);
+}
+
+.map-search-bar:focus-within {
+  border-color: rgba(79, 240, 255, 0.42);
+}
+
+.map-search-bar > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--text-dim);
+}
+
+.map-search-bar input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.map-search-bar input:focus {
+  outline: none;
+}
+
+.map-search-clear {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.map-search-clear:hover {
+  color: var(--cyan);
+}
+
+.map-search-clear svg {
+  width: 13px;
+  height: 13px;
+  margin: auto;
+}
+
+.map-search-results {
+  position: absolute;
+  z-index: 700;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
 .map-help {
   display: flex;
   align-items: center;
@@ -2788,6 +2911,70 @@ body.app-page::before {
 
 .payment-note .text-btn {
   font-size: inherit;
+}
+
+.payment-transfer {
+  margin-top: 0.85rem;
+  padding: 0.9rem;
+  border: 1px solid rgba(79, 240, 255, 0.22);
+  border-radius: var(--radius-md);
+  background: rgba(79, 240, 255, 0.05);
+}
+
+.payment-transfer-copy {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.76rem;
+  line-height: 1.6;
+}
+
+.payment-transfer-copy strong {
+  color: var(--cyan);
+}
+
+.payment-transfer-field {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.7rem;
+}
+
+.payment-transfer-field span {
+  color: var(--text-dim);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.payment-transfer-field input {
+  width: 100%;
+  padding: 0.62rem 0.75rem;
+  border: 1px solid rgba(201, 184, 255, 0.2);
+  border-radius: var(--radius-sm, 10px);
+  background: rgba(5, 3, 15, 0.5);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.payment-transfer-field input:focus {
+  outline: none;
+  border-color: rgba(79, 240, 255, 0.6);
+  box-shadow: 0 0 0 2px rgba(79, 240, 255, 0.12);
+}
+
+.payment-transfer-note {
+  margin: 0.6rem 0 0;
+  color: var(--text-dim);
+  font-size: 0.68rem;
+  line-height: 1.6;
+}
+
+.payment-transfer-note:empty {
+  display: none;
+}
+
+#transfer-confirm {
+  margin-top: 0.9rem;
 }
 
 .payment-receipt {

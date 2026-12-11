@@ -19,6 +19,8 @@ jest.mock("../src/repositories/rideRepository", () => ({
 jest.mock("../src/repositories/paymentRepository", () => ({
   create: jest.fn(),
   findByRide: jest.fn(),
+  updateById: jest.fn(),
+  deleteById: jest.fn(),
 }));
 
 jest.mock("../src/repositories/walletTransactionRepository", () => ({
@@ -252,5 +254,80 @@ describe("ride payments", () => {
       .expect(403);
 
     expect(res.body.error.code).toBe("RIDE_FORBIDDEN");
+  });
+});
+
+describe("manual transfer payments", () => {
+  test("lets the rider submit a transfer with a transaction ID", async () => {
+    paymentRepository.create.mockResolvedValue(
+      makePayment({
+        method: "transfer",
+        status: "pending",
+        providerReference: "TX-9001",
+        paidAt: null,
+      })
+    );
+
+    const res = await request(app)
+      .post("/api/payments/rides/ride-1/transfer")
+      .set("Authorization", tokenFor(makeUser()))
+      .send({ reference: "TX-9001" })
+      .expect(201);
+
+    expect(res.body.data.payment.method).toBe("transfer");
+    expect(res.body.data.payment.status).toBe("pending");
+    expect(res.body.data.payment.providerReference).toBe("TX-9001");
+    expect(paymentRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ride: "ride-1",
+        rider: "rider-1",
+        method: "transfer",
+        status: "pending",
+        providerReference: "TX-9001",
+      })
+    );
+  });
+
+  test("rejects an empty transfer reference", async () => {
+    await request(app)
+      .post("/api/payments/rides/ride-1/transfer")
+      .set("Authorization", tokenFor(makeUser()))
+      .send({ reference: "" })
+      .expect(422);
+
+    expect(paymentRepository.create).not.toHaveBeenCalled();
+  });
+
+  test("lets the driver confirm the transfer", async () => {
+    const driver = makeUser({ _id: "driver-1", role: "driver" });
+    userRepository.findById.mockResolvedValue(driver);
+    const pending = makePayment({
+      method: "transfer",
+      status: "pending",
+      providerReference: "TX-9001",
+      paidAt: null,
+    });
+    paymentRepository.findByRide.mockResolvedValue(pending);
+    paymentRepository.updateById.mockResolvedValue({ ...pending, status: "paid" });
+
+    const res = await request(app)
+      .post("/api/payments/rides/ride-1/transfer/confirm")
+      .set("Authorization", tokenFor(driver))
+      .expect(200);
+
+    expect(res.body.data.payment.status).toBe("paid");
+    expect(paymentRepository.updateById).toHaveBeenCalledWith(
+      "payment-1",
+      expect.objectContaining({ status: "paid" })
+    );
+  });
+
+  test("does not let the rider confirm their own transfer", async () => {
+    await request(app)
+      .post("/api/payments/rides/ride-1/transfer/confirm")
+      .set("Authorization", tokenFor(makeUser()))
+      .expect(403);
+
+    expect(paymentRepository.updateById).not.toHaveBeenCalled();
   });
 });

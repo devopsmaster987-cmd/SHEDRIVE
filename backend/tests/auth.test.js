@@ -133,7 +133,8 @@ describe("POST /api/auth/signup", () => {
 
     expect(res.body.success).toBe(true);
     expect(res.body.data.user.verificationStatus).toBe("approved");
-    expect(res.body.data.phoneVerificationRequired).toBe(true);
+    expect(res.body.data.emailVerificationRequired).toBe(true);
+    expect(res.body.data.phoneVerificationRequired).toBe(false);
     expect(res.body.data.reviewRequired).toBe(false);
     expect(res.body.data.token).toBeUndefined();
     expect(res.body.data.user.passwordHash).toBeUndefined();
@@ -150,7 +151,7 @@ describe("POST /api/auth/signup", () => {
       expect.objectContaining({ user: "user-1", attempts: 0 })
     );
     expect(otpService.sendOtp).toHaveBeenCalledWith(
-      expect.objectContaining({ phone: "+919876543210" })
+      expect.objectContaining({ email: "aisha@example.com" })
     );
   });
 
@@ -306,8 +307,8 @@ describe("POST /api/auth/signup", () => {
 });
 
 describe("POST /api/auth/verify-otp", () => {
-  test("verifies a correct OTP, marks the phone verified, and returns a token", async () => {
-    const user = makeUser({ phoneVerified: false, verificationStatus: "pending_review" });
+  test("verifies a correct OTP, marks the email verified, and returns a token", async () => {
+    const user = makeUser({ phoneVerified: false, emailVerified: false, verificationStatus: "pending_review" });
     userRepository.findByEmail.mockResolvedValue(user);
     otpRepository.findLatestForUser.mockResolvedValue({
       user: user._id,
@@ -315,7 +316,7 @@ describe("POST /api/auth/verify-otp", () => {
       expiresAt: new Date(Date.now() + 60_000),
       attempts: 0,
     });
-    userRepository.updateById.mockResolvedValue({ ...user, phoneVerified: true });
+    userRepository.updateById.mockResolvedValue({ ...user, emailVerified: true });
 
     const res = await request(app)
       .post("/api/auth/verify-otp")
@@ -323,7 +324,7 @@ describe("POST /api/auth/verify-otp", () => {
       .expect(200);
 
     expect(res.body.data.token).toEqual(expect.any(String));
-    expect(res.body.data.user.phoneVerified).toBe(true);
+    expect(res.body.data.user.emailVerified).toBe(true);
     expect(otpRepository.deleteForUser).toHaveBeenCalledWith(user._id);
   });
 
@@ -401,7 +402,7 @@ describe("POST /api/auth/resend-otp", () => {
       expect.objectContaining({ user: user._id })
     );
     expect(otpService.sendOtp).toHaveBeenCalledWith(
-      expect.objectContaining({ phone: user.phone })
+      expect.objectContaining({ email: user.email })
     );
   });
 
@@ -499,7 +500,7 @@ describe("POST /api/auth/login", () => {
       .send({ email: "aisha@example.com", password: "secret123" })
       .expect(403);
 
-    expect(res.body.error.code).toBe("PHONE_NOT_VERIFIED");
+    expect(res.body.error.code).toBe("EMAIL_NOT_VERIFIED");
   });
 
   test("returns a generic error for bad credentials", async () => {

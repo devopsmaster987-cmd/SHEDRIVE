@@ -19,8 +19,12 @@ function serializePayment(payment) {
     amount: raw.amount,
     currency: raw.currency || "INR",
     method: raw.method,
+    provider: raw.provider || "internal",
     status: raw.status,
     reference: raw.reference,
+    providerReference: raw.providerReference || null,
+    gatewayResponseCode: raw.gatewayResponseCode || null,
+    gatewayMessage: raw.gatewayMessage || null,
     paidAt: iso(raw.paidAt),
     createdAt: iso(raw.createdAt),
   };

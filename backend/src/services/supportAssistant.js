@@ -522,12 +522,12 @@ function statusNote(user) {
     return "\n\nYour account is not approved for rides. Please contact the human safety team so a person can help.";
   }
   if (status === "approved" && (user.role === "rider" || user.role === "driver")) {
-    if (!user.phoneVerified) {
-      return "\n\nYour account is verified. Verify your phone to unlock ride actions.";
+    if (!user.emailVerified && !user.phoneVerified) {
+      return "\n\nYour account is verified. Verify your email to unlock ride actions.";
     }
     return user.role === "driver"
-      ? "\n\nYour account and phone are verified. You can go online from the driver dashboard."
-      : "\n\nYour account and phone are verified. You can book a ride now.";
+      ? "\n\nYour account and email are verified. You can go online from the driver dashboard."
+      : "\n\nYour account and email are verified. You can book a ride now.";
   }
   return "";
 }
@@ -599,7 +599,7 @@ function userContextLine(user) {
   if (!user) return "The user is not signed in.";
   const bits = [`role: ${user.role}`, `verification: ${user.verificationStatus}`];
   if (user.role === "driver" && user.licenceStatus) bits.push(`licence: ${user.licenceStatus}`);
-  bits.push(`phone verified: ${user.phoneVerified ? "yes" : "no"}`);
+  bits.push(`email verified: ${user.emailVerified || user.phoneVerified ? "yes" : "no"}`);
   return `The signed-in user has ${bits.join(", ")}.`;
 }
 

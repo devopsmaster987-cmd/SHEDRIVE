@@ -75,6 +75,12 @@ const ridePaymentSchema = Joi.object({
   method: Joi.string().valid("cash", "wallet").required(),
 });
 
+const transferInitiateSchema = Joi.object({
+  reference: Joi.string().trim().min(4).max(80).required().messages({
+    "string.empty": "Enter the transaction ID from your transfer.",
+  }),
+});
+
 const ratingSchema = Joi.object({
   stars: Joi.number().integer().min(1).max(5).required(),
   comment: Joi.string().trim().allow("").max(280).default(""),
@@ -141,6 +147,7 @@ module.exports = {
   rideListQuerySchema,
   walletTopupSchema,
   ridePaymentSchema,
+  transferInitiateSchema,
   ratingSchema,
   sosCreateSchema,
   sosListQuerySchema,

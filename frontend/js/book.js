@@ -19,6 +19,9 @@ const requestRideButton = $("#request-ride");
 const previewModal = $("#preview-modal");
 const statusBadge = $("#booking-status");
 const nearbyPill = $("#nearby-pill");
+const mapSearchInput = $("#map-search-input");
+const mapSearchResults = $("#map-search-results");
+const mapSearchClear = $("#map-search-clear");
 
 let user = null;
 let map = null;
@@ -36,6 +39,15 @@ let estimateRequest = 0;
 let nearbyRequest = 0;
 let lastFocused = null;
 let nearbyTimer = null;
+
+const addressSuggestions = {
+  pickup: { items: [], index: -1 },
+  drop: { items: [], index: -1 },
+};
+const suggestionTimers = { pickup: null, drop: null };
+let mapSearchItems = [];
+let mapSearchIndex = -1;
+let mapSearchTimer = null;
 
 const pickupIcon = L.divIcon({
   className: "map-pin-wrap",
@@ -201,44 +213,17 @@ function updatePoint(kind, lat, lng, label, { reverse = false } = {}) {
   else updateMapReadout();
 }
 
-const GEOCODE_TIMEOUT_MS = 4000;
-
-async function fetchJsonWithTimeout(url) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), GEOCODE_TIMEOUT_MS);
-  try {
-    const response = await fetch(url, {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error("Address service returned an error");
-    return await response.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 async function reverseGeocode(point) {
-  const url = new URL("https://nominatim.openstreetmap.org/reverse");
-  url.searchParams.set("format", "jsonv2");
-  url.searchParams.set("lat", String(point.lat));
-  url.searchParams.set("lon", String(point.lng));
-  url.searchParams.set("zoom", "17");
-
-  const payload = await fetchJsonWithTimeout(url);
-  return payload.display_name ? String(payload.display_name).split(",").slice(0, 3).join(",") : "";
+  const data = await api.get(
+    `/geo/reverse?lat=${encodeURIComponent(point.lat)}&lng=${encodeURIComponent(point.lng)}`
+  );
+  return data?.result?.shortLabel || data?.result?.label || "";
 }
 
 async function geocode(query) {
-  const url = new URL("https://nominatim.openstreetmap.org/search");
-  url.searchParams.set("format", "jsonv2");
-  url.searchParams.set("limit", "1");
-  url.searchParams.set("q", query);
-
-  const results = await fetchJsonWithTimeout(url);
-  return Array.isArray(results) && results[0]
-    ? { lat: Number(results[0].lat), lng: Number(results[0].lon), label: results[0].display_name }
-    : null;
+  const data = await api.get(`/geo/search?q=${encodeURIComponent(query)}&limit=1`);
+  const first = data?.results?.[0];
+  return first ? { lat: first.lat, lng: first.lng, label: first.shortLabel } : null;
 }
 
 async function searchPoint(kind) {
@@ -271,6 +256,197 @@ async function searchPoint(kind) {
   } finally {
     button.disabled = false;
   }
+}
+
+function routeField(kind) {
+  return kind === "pickup" ? pickupInput.closest(".route-field") : dropInput.closest(".route-field");
+}
+
+function ensureSuggestionList(kind) {
+  const field = routeField(kind);
+  if (!field) return null;
+  let list = field.querySelector(".route-suggestions");
+  if (!list) {
+    list = document.createElement("ul");
+    list.className = "route-suggestions";
+    list.setAttribute("role", "listbox");
+    list.hidden = true;
+    field.append(list);
+  }
+  return list;
+}
+
+function hideSuggestions(kind) {
+  const list = ensureSuggestionList(kind);
+  if (list) {
+    list.hidden = true;
+    list.replaceChildren();
+  }
+  addressSuggestions[kind] = { items: [], index: -1 };
+}
+
+function highlightSuggestion(kind, delta) {
+  const state = addressSuggestions[kind];
+  if (!state.items.length) return false;
+  const list = ensureSuggestionList(kind);
+  const buttons = list ? Array.from(list.querySelectorAll(".suggestion-item")) : [];
+  if (!buttons.length) return false;
+
+  state.index = (state.index + delta + buttons.length) % buttons.length;
+  buttons.forEach((button, index) => {
+    button.classList.toggle("is-active", index === state.index);
+  });
+  buttons[state.index].scrollIntoView({ block: "nearest" });
+  return true;
+}
+
+function chooseAddressSuggestion(kind, item) {
+  hideSuggestions(kind);
+  setActivePoint(kind);
+  updatePoint(kind, item.lat, item.lng, item.shortLabel || item.label);
+}
+
+function renderAddressSuggestions(kind, items) {
+  const list = ensureSuggestionList(kind);
+  if (!list) return;
+  addressSuggestions[kind] = { items, index: -1 };
+
+  if (!items.length) {
+    list.hidden = true;
+    list.replaceChildren();
+    return;
+  }
+
+  list.replaceChildren(
+    ...items.map((item) => {
+      const li = document.createElement("li");
+      li.setAttribute("role", "option");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "suggestion-item";
+      const strong = document.createElement("span");
+      strong.textContent = item.shortLabel || item.label;
+      const small = document.createElement("small");
+      small.textContent = item.label;
+      button.append(strong, small);
+      button.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        chooseAddressSuggestion(kind, item);
+      });
+      li.append(button);
+      return li;
+    })
+  );
+  list.hidden = false;
+}
+
+function fetchAddressSuggestions(kind, query) {
+  window.clearTimeout(suggestionTimers[kind]);
+  if (query.length < 3) {
+    hideSuggestions(kind);
+    return;
+  }
+
+  suggestionTimers[kind] = window.setTimeout(async () => {
+    try {
+      const data = await api.get(`/geo/search?q=${encodeURIComponent(query)}&limit=5`);
+      const input = kind === "pickup" ? pickupInput : dropInput;
+      if (input.value.trim() !== query) return;
+      renderAddressSuggestions(kind, data?.results || []);
+    } catch {
+      hideSuggestions(kind);
+    }
+  }, 280);
+}
+
+function hideMapResults() {
+  mapSearchResults.hidden = true;
+  mapSearchResults.replaceChildren();
+  mapSearchItems = [];
+  mapSearchIndex = -1;
+  mapSearchInput.setAttribute("aria-expanded", "false");
+}
+
+function highlightMapResult(delta) {
+  if (!mapSearchItems.length) return false;
+  const buttons = Array.from(mapSearchResults.querySelectorAll(".suggestion-item"));
+  if (!buttons.length) return false;
+
+  mapSearchIndex = (mapSearchIndex + delta + buttons.length) % buttons.length;
+  buttons.forEach((button, index) => {
+    button.classList.toggle("is-active", index === mapSearchIndex);
+  });
+  buttons[mapSearchIndex].scrollIntoView({ block: "nearest" });
+  return true;
+}
+
+function chooseMapResult(item) {
+  hideMapResults();
+  mapSearchInput.value = item.shortLabel || item.label;
+  mapSearchClear.hidden = false;
+  const kind = activePoint;
+  map.setView([item.lat, item.lng], 16);
+  updatePoint(kind, item.lat, item.lng, item.shortLabel || item.label);
+  showToast(`Map moved to ${item.shortLabel || item.label}.`, { tone: "success" });
+}
+
+function renderMapResults(items) {
+  mapSearchItems = items;
+  mapSearchIndex = -1;
+
+  if (!items.length) {
+    hideMapResults();
+    return;
+  }
+
+  mapSearchResults.replaceChildren(
+    ...items.map((item) => {
+      const li = document.createElement("li");
+      li.setAttribute("role", "option");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "suggestion-item";
+      const strong = document.createElement("span");
+      strong.textContent = item.shortLabel || item.label;
+      const small = document.createElement("small");
+      small.textContent = item.label;
+      button.append(strong, small);
+      button.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        chooseMapResult(item);
+      });
+      li.append(button);
+      return li;
+    })
+  );
+  mapSearchResults.hidden = false;
+  mapSearchInput.setAttribute("aria-expanded", "true");
+}
+
+async function performMapSearch(query) {
+  if (mapSearchInput.value.trim() !== query) return;
+  try {
+    const data = await api.get(`/geo/search?q=${encodeURIComponent(query)}&limit=6`);
+    renderMapResults(data?.results || []);
+  } catch (error) {
+    hideMapResults();
+    showToast(error?.message || "Map search is unavailable right now.", { tone: "error" });
+  }
+}
+
+function runMapSearch({ immediate = false } = {}) {
+  const query = mapSearchInput.value.trim();
+  window.clearTimeout(mapSearchTimer);
+  if (query.length < 2) {
+    hideMapResults();
+    return;
+  }
+  if (immediate) {
+    performMapSearch(query);
+    return;
+  }
+  mapSearchTimer = window.setTimeout(() => performMapSearch(query), 280);
 }
 
 function useMyLocation() {
@@ -530,6 +706,9 @@ function initMap() {
   driverLayer = L.layerGroup().addTo(map);
 
   map.on("click", (event) => {
+    hideMapResults();
+    hideSuggestions("pickup");
+    hideSuggestions("drop");
     updatePoint(activePoint, event.latlng.lat, event.latlng.lng, "", { reverse: true });
   });
 
@@ -563,11 +742,35 @@ function bindEvents() {
     [dropInput, "drop"],
   ]) {
     input.addEventListener("focus", () => setActivePoint(point));
+    input.addEventListener("input", () => {
+      fetchAddressSuggestions(point, input.value.trim());
+    });
     input.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown") {
+        if (highlightSuggestion(point, 1)) event.preventDefault();
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        if (highlightSuggestion(point, -1)) event.preventDefault();
+        return;
+      }
+      if (event.key === "Escape") {
+        hideSuggestions(point);
+        return;
+      }
       if (event.key === "Enter") {
         event.preventDefault();
-        searchPoint(point);
+        const state = addressSuggestions[point];
+        if (state.index >= 0 && state.items[state.index]) {
+          chooseAddressSuggestion(point, state.items[state.index]);
+        } else {
+          hideSuggestions(point);
+          searchPoint(point);
+        }
       }
+    });
+    input.addEventListener("blur", () => {
+      window.setTimeout(() => hideSuggestions(point), 150);
     });
     // Typing an address and leaving the field should also set the coordinates.
     input.addEventListener("change", () => {
@@ -578,6 +781,44 @@ function bindEvents() {
       searchPoint(point);
     });
   }
+
+  mapSearchInput.addEventListener("input", () => {
+    mapSearchClear.hidden = !mapSearchInput.value;
+    runMapSearch();
+  });
+  mapSearchInput.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") {
+      if (highlightMapResult(1)) event.preventDefault();
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      if (highlightMapResult(-1)) event.preventDefault();
+      return;
+    }
+    if (event.key === "Escape") {
+      hideMapResults();
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (mapSearchIndex >= 0 && mapSearchItems[mapSearchIndex]) {
+        chooseMapResult(mapSearchItems[mapSearchIndex]);
+      } else if (mapSearchItems.length) {
+        chooseMapResult(mapSearchItems[0]);
+      } else {
+        runMapSearch({ immediate: true });
+      }
+    }
+  });
+  mapSearchInput.addEventListener("blur", () => {
+    window.setTimeout(hideMapResults, 150);
+  });
+  mapSearchClear.addEventListener("click", () => {
+    mapSearchInput.value = "";
+    mapSearchClear.hidden = true;
+    hideMapResults();
+    mapSearchInput.focus();
+  });
 
   $("#use-location").addEventListener("click", useMyLocation);
 

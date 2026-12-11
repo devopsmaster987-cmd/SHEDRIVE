@@ -126,7 +126,7 @@ sequenceDiagram
     API->>DB: Create AdminReviewQueue entry
   end
   API->>DB: Store HMAC-hashed OTP with expiry
-  API-->>U: 201 phone verification required, no JWT yet
+  API-->>U: 201 email verification required, no JWT yet
   U->>API: POST /api/auth/verify-otp
   API->>DB: Mark phoneVerified, issue JWT
   API-->>U: token + sanitized user

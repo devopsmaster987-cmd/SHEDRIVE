@@ -9,7 +9,7 @@ Verified during Phase 10. Each item lists the control, where it lives, and the r
 | Passwords hashed with bcrypt | Pass | `bcryptjs`, `BCRYPT_ROUNDS=12` in production (4 in tests) |
 | JWT access token with expiry | Pass | `JWT_EXPIRES_IN=7d`; secret required at startup in `backend/src/config/env.js` |
 | No JWT issued before OTP verification | Pass | `authController.signup` returns no token; `verifyOtp` issues it |
-| Phone verification enforced at login | Pass | `403 PHONE_NOT_VERIFIED` |
+| Email verification enforced at login | Pass | `403 EMAIL_NOT_VERIFIED` |
 | Role-based access control | Pass | `requireRole` on admin and driver routes |
 | Verification gate on ride actions | Pass | `requireVerified` on book, offer, pay, rate, SOS and online status |
 | Banned accounts blocked | Pass | `authenticate` rejects `isBanned`; login returns `ACCOUNT_SUSPENDED` |
@@ -55,7 +55,7 @@ Verified during Phase 10. Each item lists the control, where it lives, and the r
 | OTP hashed | Pass | HMAC-SHA256 with `JWT_SECRET`; plain code never stored |
 | OTP expiry and attempt cap | Pass | 10-minute TTL index; 5 attempts then `OTP_LOCKED` |
 | Licence documents private | Pass | Stored outside the web root; read through an admin JWT route with `no-store` |
-| Masked phone numbers in demo dispatch | Pass | `maskPhone` in `otpService`; SOS adapter does not log full numbers |
+| Masked phone numbers in demo dispatch | Pass | SOS adapter does not log full numbers |
 | SOS and review actions audited | Pass | `handledBy`, `reviewedBy`, `reviewedAt`, notes |
 
 ## 5. Dependency audit

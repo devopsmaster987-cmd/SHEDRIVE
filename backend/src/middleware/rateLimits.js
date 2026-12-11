@@ -42,4 +42,10 @@ const supportLimiter = limiter(
   "You are sending messages too quickly. Please wait a moment and try again."
 );
 
-module.exports = { authLimiter, loginLimiter, otpLimiter, supportLimiter };
+const geoLimiter = limiter(
+  120,
+  "GEOCODE_RATE_LIMITED",
+  "Too many address searches. Please wait a moment and try again."
+);
+
+module.exports = { authLimiter, loginLimiter, otpLimiter, supportLimiter, geoLimiter };

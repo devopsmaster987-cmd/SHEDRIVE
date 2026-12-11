@@ -20,7 +20,7 @@ erDiagram
   USER ||--o| ADMIN_REVIEW_QUEUE : "is reviewed in"
   USER ||--o{ NOTIFICATION : "receives"
   USER ||--o{ WALLET_TRANSACTION : "owns"
-  USER ||--o{ OTP : "verifies phone"
+  USER ||--o{ OTP : "verifies email"
 
   RIDE ||--o{ RIDE_OFFER : "receives"
   RIDE ||--o| PAYMENT : "is paid by"

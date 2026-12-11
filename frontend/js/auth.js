@@ -58,7 +58,6 @@ let selfieFile = null;
 let selfieUrl = null;
 let cameraStream = null;
 let pendingEmail = "";
-let pendingPhone = "";
 let pendingPurpose = "signup";
 let otpCountdown = null;
 let otpResendSeconds = 0;
@@ -403,7 +402,6 @@ async function submitSignup(event) {
   try {
     const result = await api.post("/auth/signup", data);
     pendingEmail = result.user.email;
-    pendingPhone = result.user.phone;
     openOtp("signup");
   } catch (error) {
     if (error?.code === "FACE_NOT_DETECTED" || error?.code === "INVALID_SELFIE") {
@@ -456,9 +454,8 @@ async function submitLogin(event) {
     setToken(result.token);
     showOutcome(result.user, { fresh: false });
   } catch (error) {
-    if (error?.code === "PHONE_NOT_VERIFIED") {
+    if (error?.code === "EMAIL_NOT_VERIFIED" || error?.code === "PHONE_NOT_VERIFIED") {
       pendingEmail = error.details?.[0]?.message || email;
-      pendingPhone = "";
       openOtp("login");
       return;
     }
@@ -533,7 +530,7 @@ function showOutcome(user, { fresh = true } = {}) {
   let copy;
   if (pending) {
     copy =
-      "Your phone is confirmed. Our safety team is reviewing your selfie" +
+      "Your email is confirmed. Our safety team is reviewing your selfie" +
       (user.role === "driver" ? " and driving licence" : "") +
       ". Most reviews finish within one working day. You'll be able to ride as soon as you're approved.";
   } else if (rejected) {
@@ -541,7 +538,7 @@ function showOutcome(user, { fresh = true } = {}) {
       "Your account was not approved for rides. Please contact support so a person can help you resolve it.";
   } else if (fresh) {
     copy =
-      "Your phone is confirmed and your account is approved. Your selfie was processed in memory and discarded — only a numeric embedding remains.";
+      "Your email is confirmed and your account is approved. Your selfie was processed in memory and discarded — only a numeric embedding remains.";
   } else {
     copy = `Welcome back, ${firstName}. Your account is approved and ready for the city.`;
   }
@@ -595,10 +592,12 @@ async function restoreSession() {
   }
 }
 
-function maskPhone(phone) {
-  const value = String(phone || "");
-  if (value.length <= 4) return "the phone on file";
-  return `${"•".repeat(Math.max(0, value.length - 4))}${value.slice(-4)}`;
+function maskEmail(email) {
+  const value = String(email || "").trim();
+  const [local, domain] = value.split("@");
+  if (!domain) return "your email address";
+  const visible = local.slice(0, 2);
+  return `${visible}${"•".repeat(Math.max(1, local.length - 2))}@${domain}`;
 }
 
 function openOtp(purpose) {
@@ -606,8 +605,8 @@ function openOtp(purpose) {
   const loginFlow = purpose === "login";
 
   otpCopy.textContent = loginFlow
-    ? `Enter the 6-digit code sent to ${maskPhone(pendingPhone)}. We'll send a fresh one now.`
-    : `Enter the 6-digit code sent to ${maskPhone(pendingPhone)}. In demo mode it is printed in the backend log.`;
+    ? `Enter the 6-digit code sent to ${maskEmail(pendingEmail)}. We'll send a fresh one now.`
+    : `Enter the 6-digit code sent to ${maskEmail(pendingEmail)}. In demo mode it is printed in the backend log.`;
 
   otpInputs.forEach((input) => {
     input.value = "";
@@ -641,7 +640,7 @@ function closeOtp() {
       [
         {
           message:
-            "Your account is created, but your phone still needs verification. Reopen the code prompt to finish logging in.",
+            "Your account is created, but your email still needs verification. Reopen the code prompt to finish logging in.",
         },
       ],
       "One step left",
@@ -851,7 +850,6 @@ function init() {
   logoutButton.addEventListener("click", () => {
     setToken(null);
     pendingEmail = "";
-    pendingPhone = "";
     document.title = "Join SheDrive";
     switchMode("login");
     authPanelHead.hidden = false;

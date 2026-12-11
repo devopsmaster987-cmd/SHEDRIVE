@@ -38,7 +38,7 @@ Send the JWT access token on every protected request:
 Authorization: Bearer <token>
 ```
 
-Tokens are issued only after phone OTP verification, last `JWT_EXPIRES_IN` (7 days by
+Tokens are issued only after email OTP verification, last `JWT_EXPIRES_IN` (7 days by
 default). A missing or invalid token returns `401 AUTH_REQUIRED`, `INVALID_TOKEN` or
 `TOKEN_EXPIRED`.
 
@@ -142,7 +142,8 @@ The selfie is verified before the account is created. No JWT is returned here.
       "isBanned": false,
       "createdAt": "2026-01-01T10:00:00.000Z"
     },
-    "phoneVerificationRequired": true,
+    "emailVerificationRequired": true,
+    "phoneVerificationRequired": false,
     "otpExpiresInSeconds": 600,
     "reviewRequired": true
   }
@@ -162,7 +163,7 @@ Signup errors:
 The mock OTP is printed in the backend log, for example:
 
 ```
-[otp:mock] code=123456 phone=********3210
+[otp:mock] code=123456 email=ai****@example.com
 ```
 
 ### POST /api/auth/verify-otp
@@ -208,7 +209,7 @@ checked by the face service before any token is issued; only a female face passe
 }
 ```
 
-Errors: `401 INVALID_CREDENTIALS`, `403 PHONE_NOT_VERIFIED`, `403 ACCOUNT_SUSPENDED`,
+Errors: `401 INVALID_CREDENTIALS`, `403 EMAIL_NOT_VERIFIED`, `403 ACCOUNT_SUSPENDED`,
 `422 SELFIE_REQUIRED`, `422 FACE_NOT_DETECTED`, `403 GENDER_NOT_ELIGIBLE`,
 `503 FACE_VERIFICATION_UNAVAILABLE`.
 
