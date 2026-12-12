@@ -141,7 +141,8 @@ Decision rules (`face-service/app/verify.py`):
 | `needs_review` (female below the confidence threshold) | `verificationStatus = pending_review` + review queue |
 | Male face at signup | Reject with `403 GENDER_NOT_ELIGIBLE`; no account, OTP or review entry |
 | Male face at login | Reject with `403 GENDER_NOT_ELIGIBLE`; no token issued |
-| Face service unavailable (signup) | Fail safe: `pending_review` + review queue |
+| Face service unavailable (signup) | Fail closed: `503 FACE_VERIFICATION_UNAVAILABLE`, no account |
+| Unclear gender at signup | Reject with `403 GENDER_NOT_ELIGIBLE`; no account |
 | Face service unavailable (login) | Fail closed: `503 FACE_VERIFICATION_UNAVAILABLE`, no token |
 | Driver licence missing | 422 before any account is created |
 

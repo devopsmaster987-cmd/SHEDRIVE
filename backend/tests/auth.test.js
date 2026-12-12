@@ -172,25 +172,36 @@ describe("POST /api/auth/signup", () => {
     expect(otpService.sendOtp).not.toHaveBeenCalled();
   });
 
-  test("queues manual review when the face service is unavailable", async () => {
+  test("fails closed when the face service is unavailable", async () => {
     faceClient.verifySelfie.mockResolvedValue({
       available: false,
       invalid: false,
       reason: "face_service_unreachable",
     });
 
-    const res = await signupRequest().expect(201);
+    const res = await signupRequest().expect(503);
 
-    expect(res.body.data.user.verificationStatus).toBe("pending_review");
-    expect(res.body.data.reviewRequired).toBe(true);
-    expect(reviewRepository.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        user: "user-1",
-        faceDecision: "unavailable",
-        facePrediction: null,
-        faceConfidenceScore: 0,
-      })
-    );
+    expect(res.body.error.code).toBe("FACE_VERIFICATION_UNAVAILABLE");
+    expect(userRepository.create).not.toHaveBeenCalled();
+    expect(reviewRepository.create).not.toHaveBeenCalled();
+    expect(otpService.sendOtp).not.toHaveBeenCalled();
+  });
+
+  test("rejects a selfie with an unclear gender result", async () => {
+    faceClient.verifySelfie.mockResolvedValue({
+      available: true,
+      faceDetected: true,
+      gender: "unknown",
+      confidence: 0.5,
+      decision: "needs_review",
+      embedding: Array.from({ length: 512 }, () => 0.2),
+    });
+
+    const res = await signupRequest().expect(403);
+
+    expect(res.body.error.code).toBe("GENDER_NOT_ELIGIBLE");
+    expect(userRepository.create).not.toHaveBeenCalled();
+    expect(otpService.sendOtp).not.toHaveBeenCalled();
   });
 
   test("queues manual review when a female selfie is below the confidence threshold", async () => {

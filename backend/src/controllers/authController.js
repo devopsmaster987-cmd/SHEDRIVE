@@ -120,16 +120,28 @@ async function signup(req, res) {
     });
   }
 
-  // SheDrive is women-only: a male selfie is refused outright and no account,
-  // OTP or review entry is created for it.
-  if (face.available && face.gender === "male") {
+  // Fail closed, like login: when the face service cannot answer, no account is
+  // created. Otherwise any selfie would pass unchecked.
+  if (!face.available) {
+    throw new AppError("Face verification is unavailable right now. Please try again shortly.", {
+      status: 503,
+      code: "FACE_VERIFICATION_UNAVAILABLE",
+    });
+  }
+
+  // SheDrive is women-only: only a face the service confirms as female may sign
+  // up. A male or unclear result is refused outright and no account, OTP or
+  // review entry is created for it.
+  if (face.gender !== "female") {
     throw new AppError(
-      "SheDrive is a women-only platform. This selfie appears to belong to a man, so we can't create an account.",
+      face.gender === "male"
+        ? "SheDrive is a women-only platform. This selfie appears to belong to a man, so we can't create an account."
+        : "We could not confirm this selfie belongs to a woman. SheDrive is women-only. Please retake it in good light with your face clearly visible.",
       { status: 403, code: "GENDER_NOT_ELIGIBLE" }
     );
   }
 
-  const autoApproved = face.available && face.decision === "auto_approved";
+  const autoApproved = face.decision === "auto_approved";
   const verificationStatus = autoApproved ? "approved" : "pending_review";
   const passwordHash = await bcrypt.hash(req.body.password, config.bcryptRounds);
 
@@ -145,7 +157,7 @@ async function signup(req, res) {
       phone,
       passwordHash,
       role: req.body.role,
-      faceEmbedding: face.available ? face.embedding : [],
+      faceEmbedding: face.embedding,
       verificationStatus,
     });
 
@@ -166,23 +178,22 @@ async function signup(req, res) {
     }
 
     if (!autoApproved) {
-      const prediction =
-        face.available && ["female", "male"].includes(face.gender) ? face.gender : "unknown";
       await reviewRepository.create({
         user: user._id,
-        faceConfidenceScore: face.available ? face.confidence : 0,
-        facePrediction: face.available ? prediction : null,
-        faceDecision: face.available ? face.decision : "unavailable",
+        faceConfidenceScore: face.confidence,
+        facePrediction: face.gender,
+        faceDecision: face.decision,
         submittedDocs: licenseDocUrl ? [licenseDocUrl] : [],
-        note: face.available
-          ? ""
-          : "Automatic verification was unavailable. Please review this account manually.",
+        note: "",
       });
       reviewCreated = true;
     }
 
     await issueOtp(user);
   } catch (error) {
+    // Unique indexes reject a second account for the same email or phone even
+    // when two signups race past the check above; the error handler reports
+    // that as a normal 409 EMAIL_TAKEN / PHONE_TAKEN.
     await cleanupAccount(user?._id, { driverCreated, reviewCreated, licenseDocPath });
     throw error;
   }

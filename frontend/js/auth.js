@@ -404,14 +404,23 @@ async function submitSignup(event) {
     pendingEmail = result.user.email;
     openOtp("signup");
   } catch (error) {
-    if (error?.code === "FACE_NOT_DETECTED" || error?.code === "INVALID_SELFIE") {
+    if (
+      error?.code === "FACE_NOT_DETECTED" ||
+      error?.code === "INVALID_SELFIE" ||
+      error?.code === "GENDER_NOT_ELIGIBLE"
+    ) {
       resetSelfie();
       setSelfieStatus(error.message, "error");
       showFormAlert(
         [{ field: "selfie", message: error.message }],
-        "Let's try that selfie again"
+        error?.code === "GENDER_NOT_ELIGIBLE" ? "Women only" : "Let's try that selfie again"
       );
       cameraButton.focus();
+      return;
+    }
+    if (error?.code === "FACE_VERIFICATION_UNAVAILABLE") {
+      setSelfieStatus(error.message, "error");
+      showFormAlert([{ message: error.message }], "Face check unavailable");
       return;
     }
     showApiError(error, signupForm, "We couldn't create your account");

@@ -165,9 +165,10 @@ approves, bans, refunds or edits accounts.
 - Signup is multipart: profile fields, a selfie, and (for drivers) a licence document.
 - The backend calls the face service before creating the account. `no_face` returns a
   friendly retake error; a male face is refused with `403 GENDER_NOT_ELIGIBLE` and no
-  account is created; `needs_review` or an unavailable face service creates the
-  account as `pending_review` and adds it to the admin queue; a confident female result
-  is `approved`.
+  account is created; a selfie the service cannot confirm as female is also refused;
+  an unavailable face service fails closed (`503`). A confirmed female result is
+  `approved` when confidence is high, otherwise the account is `pending_review` and
+  added to the admin queue.
 - Login is multipart too: email, password and a selfie. Only a female face check returns
   a token; a male face is refused and an unavailable face service fails closed (`503`).
 - Email verification uses a 6-digit HMAC-hashed OTP sent by email (never SMS). The
