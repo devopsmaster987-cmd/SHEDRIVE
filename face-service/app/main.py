@@ -145,6 +145,7 @@ async def health():
             "service": "shedrive-face-service",
             "model": settings.face_model,
             "detector_backend": settings.detector_backend,
+            "detector_backends": list(settings.detector_backends),
             "model_loaded": loaded,
             "confidence_threshold": settings.conf_threshold,
         },

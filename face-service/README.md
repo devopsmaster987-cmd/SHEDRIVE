@@ -45,7 +45,10 @@ Multipart form field: `selfie` (JPEG or PNG, max `MAX_UPLOAD_MB`).
 ## Models
 
 - Runtime: **ONNX Runtime** via `deepface==0.0.103` (no TensorFlow).
-- Detector: OpenCV.
+- Detector: **YuNet first, OpenCV Haar cascade as fallback** (`DETECTOR_BACKENDS`).
+  YuNet tolerates head coverings such as scarves, shawls and hijabs and supplies
+  eye landmarks for alignment. If it cannot find a face, the Haar detector is
+  tried next so a valid selfie is not wrongly reported as `no_face`.
 - Gender: DeepFace attribute model.
 - Embedding: `Facenet512` by default (512 floats). The Docker build downloads the
   detector, gender and embedding weights into the unprivileged user's cache so

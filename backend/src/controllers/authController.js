@@ -114,10 +114,13 @@ async function signup(req, res) {
   }
 
   if (face.available && (face.decision === "no_face" || !face.faceDetected)) {
-    throw new AppError("We could not find a face in that selfie. Please retake it in good light.", {
-      status: 422,
-      code: "FACE_NOT_DETECTED",
-    });
+    throw new AppError(
+      "We could not find a face in that selfie. Scarves, shawls and hijabs are welcome — just keep your eyes and face visible in good light and retake it.",
+      {
+        status: 422,
+        code: "FACE_NOT_DETECTED",
+      }
+    );
   }
 
   // Fail closed, like login: when the face service cannot answer, no account is
@@ -129,19 +132,23 @@ async function signup(req, res) {
     });
   }
 
-  // SheDrive is women-only: only a face the service confirms as female may sign
-  // up. A male or unclear result is refused outright and no account, OTP or
-  // review entry is created for it.
-  if (face.gender !== "female") {
+  // SheDrive is women-only, but the gender model is only a first pass and can
+  // misread a woman as male, especially when she wears a scarf, shawl or hijab.
+  // Refuse only a strongly confident male; a borderline or unclear result goes
+  // to the human review queue instead of locking a real woman out.
+  const confidentMale =
+    face.gender === "male" && face.confidence >= config.faceMaleRejectThreshold;
+
+  if (confidentMale || face.gender === "unknown") {
     throw new AppError(
-      face.gender === "male"
+      confidentMale
         ? "SheDrive is a women-only platform. This selfie appears to belong to a man, so we can't create an account."
-        : "We could not confirm this selfie belongs to a woman. SheDrive is women-only. Please retake it in good light with your face clearly visible.",
+        : "We could not confirm this selfie belongs to a woman. SheDrive is women-only. Scarves, shawls and hijabs are fine — please retake it in good light with your eyes and face clearly visible.",
       { status: 403, code: "GENDER_NOT_ELIGIBLE" }
     );
   }
 
-  const autoApproved = face.decision === "auto_approved";
+  const autoApproved = face.gender === "female" && face.decision === "auto_approved";
   const verificationStatus = autoApproved ? "approved" : "pending_review";
   const passwordHash = await bcrypt.hash(req.body.password, config.bcryptRounds);
 
@@ -337,10 +344,13 @@ async function login(req, res) {
   }
 
   if (face.available && (face.decision === "no_face" || !face.faceDetected)) {
-    throw new AppError("We could not find a face in that selfie. Please retake it in good light.", {
-      status: 422,
-      code: "FACE_NOT_DETECTED",
-    });
+    throw new AppError(
+      "We could not find a face in that selfie. Scarves, shawls and hijabs are welcome — just keep your eyes and face visible in good light and retake it.",
+      {
+        status: 422,
+        code: "FACE_NOT_DETECTED",
+      }
+    );
   }
 
   // Fail closed: if the face service cannot answer, nobody gets in unchecked.
@@ -351,7 +361,13 @@ async function login(req, res) {
     });
   }
 
-  if (face.gender !== "female") {
+  // Only a strongly confident male is refused at sign-in. A borderline or
+  // unclear result must not lock out a woman whose account is already vetted;
+  // scarf, shawl and hijab selfies are a common source of false "male" guesses.
+  const confidentMale =
+    face.gender === "male" && face.confidence >= config.faceMaleRejectThreshold;
+
+  if (confidentMale || face.gender === "unknown") {
     throw new AppError("SheDrive is a women-only platform. Only verified women can sign in.", {
       status: 403,
       code: "GENDER_NOT_ELIGIBLE",

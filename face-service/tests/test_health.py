@@ -8,7 +8,8 @@ def test_health_returns_service_metadata(client):
     assert body["data"]["status"] == "ok"
     assert body["data"]["service"] == "shedrive-face-service"
     assert body["data"]["model"] == "Facenet512"
-    assert body["data"]["detector_backend"] == "opencv"
+    assert body["data"]["detector_backend"] == "yunet"
+    assert body["data"]["detector_backends"] == ["yunet", "opencv"]
     assert body["data"]["model_loaded"] is False
     assert body["data"]["confidence_threshold"] == 0.85
 

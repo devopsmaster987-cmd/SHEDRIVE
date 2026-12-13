@@ -28,6 +28,10 @@ const config = {
   // Optional Redis pub/sub for Socket.IO when the API runs as multiple replicas.
   redisUrl: process.env.REDIS_URL || "",
   faceConfidenceThreshold: asNumber(process.env.FACE_CONFIDENCE_THRESHOLD, 0.85),
+  // A male prediction is refused outright only when it is this confident.
+  // Borderline "male" guesses (common for women wearing a scarf, shawl or
+  // hijab) are sent to human review instead of locking a real woman out.
+  faceMaleRejectThreshold: asNumber(process.env.FACE_MALE_REJECT_THRESHOLD, 0.95),
   faceTimeoutMs: asNumber(process.env.FACE_TIMEOUT_MS, 20000),
   // Address + map search. The backend proxies OpenStreetMap Nominatim so the
   // browser never hits a third party directly and responses can be cached.

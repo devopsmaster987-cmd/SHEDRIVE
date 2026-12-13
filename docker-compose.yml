@@ -7,6 +7,7 @@ x-backend-env: &backend-env
   CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173}"
   FACE_SERVICE_URL: http://face-service:8000
   FACE_CONFIDENCE_THRESHOLD: "${FACE_CONFIDENCE_THRESHOLD:-0.85}"
+  FACE_MALE_REJECT_THRESHOLD: "${FACE_MALE_REJECT_THRESHOLD:-0.95}"
   FACE_TIMEOUT_MS: "${FACE_TIMEOUT_MS:-20000}"
   JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env - copy .env.example to .env}"
   JWT_EXPIRES_IN: "${JWT_EXPIRES_IN:-7d}"
@@ -124,7 +125,7 @@ services:
       MAX_UPLOAD_MB: "5"
       FACE_MODEL: Facenet512
       DEEPFACE_BACKEND_ENGINE: onnx
-      DETECTOR_BACKEND: opencv
+      DETECTOR_BACKENDS: yunet,opencv
       PRELOAD_MODELS: "true"
       MAX_CONCURRENT_VERIFICATIONS: "1"
       MAX_IMAGE_PIXELS: "25000000"

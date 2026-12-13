@@ -10,7 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DEEPFACE_BACKEND_ENGINE=onnx \
     DEEPFACE_HOME=/home/appuser/.deepface \
     FACE_MODEL=${FACE_MODEL} \
-    DETECTOR_BACKEND=opencv \
+    DETECTOR_BACKENDS=yunet,opencv \
     PRELOAD_MODELS=true
 
 WORKDIR /app

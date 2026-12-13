@@ -5,9 +5,14 @@ drivers are both women. At signup a selfie is checked by a Python face-verificat
 and the fare is agreed by negotiation rather than set by an algorithm, inspired by inDrive.
 
 > **Important limitation:** automated gender classification is only a first-pass filter and is
-> not 100% accurate. Anyone the model is unsure about is sent to a human admin review queue with
-> an ID-document fallback. We never say "rejected" in the signup UI; the copy is
-> "Your account is under review". Raw selfies are processed in memory and never stored long-term.
+> not 100% accurate. A male prediction is refused at signup with `403 GENDER_NOT_ELIGIBLE`
+> ("Women only") only when it is strongly confident (`FACE_MALE_REJECT_THRESHOLD`, default 0.95).
+> A borderline "male" guess — common for women wearing a scarf, shawl or hijab — or a woman
+> below the confidence threshold is sent to the human admin review queue with an ID-document
+> fallback instead of being rejected. An unconfirmed (unknown) prediction is still refused. If
+> the face service is unavailable, signup fails closed with
+> `503 FACE_VERIFICATION_UNAVAILABLE` rather than auto-approving. Raw selfies are processed in
+> memory and never stored long-term.
 
 ## Tech stack
 

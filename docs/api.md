@@ -197,7 +197,10 @@ whether an account exists. The old code is deleted and replaced.
 ### POST /api/auth/login
 
 Multipart form: `email`, `password` and a `selfie` (JPEG/PNG, 5 MB). The selfie is
-checked by the face service before any token is issued; only a female face passes.
+checked by the face service before any token is issued. A female face passes; a male
+reading is refused only when it is strongly confident (`FACE_MALE_REJECT_THRESHOLD`,
+default 0.95) so a woman wearing a scarf, shawl or hijab is not locked out by a false
+reading.
 
 ```json
 {

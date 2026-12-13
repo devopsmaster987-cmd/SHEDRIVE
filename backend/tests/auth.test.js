@@ -244,6 +244,29 @@ describe("POST /api/auth/signup", () => {
     expect(otpService.sendOtp).not.toHaveBeenCalled();
   });
 
+  test("queues a borderline male selfie for review instead of rejecting it", async () => {
+    faceClient.verifySelfie.mockResolvedValue({
+      available: true,
+      faceDetected: true,
+      gender: "male",
+      confidence: 0.7,
+      decision: "needs_review",
+      embedding: Array.from({ length: 512 }, () => 0.2),
+    });
+
+    const res = await signupRequest().expect(201);
+
+    expect(res.body.data.user.verificationStatus).toBe("pending_review");
+    expect(res.body.data.reviewRequired).toBe(true);
+    expect(reviewRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        facePrediction: "male",
+        faceDecision: "needs_review",
+        faceConfidenceScore: 0.7,
+      })
+    );
+  });
+
   test("rejects a driver signup without a licence document before calling the face service", async () => {
     const res = await request(app)
       .post("/api/auth/signup")
@@ -469,6 +492,23 @@ describe("POST /api/auth/login", () => {
 
     expect(res.body.error.code).toBe("GENDER_NOT_ELIGIBLE");
     expect(res.body.data).toBeNull();
+  });
+
+  test("logs in when a male face reading is only borderline confident", async () => {
+    const passwordHash = await bcrypt.hash("secret123", 4);
+    userRepository.findByEmail.mockResolvedValue(makeUser({ passwordHash }));
+    faceClient.verifySelfie.mockResolvedValue({
+      available: true,
+      faceDetected: true,
+      gender: "male",
+      confidence: 0.7,
+      decision: "needs_review",
+      embedding: Array.from({ length: 512 }, () => 0.2),
+    });
+
+    const res = await loginRequest().expect(200);
+
+    expect(res.body.data.token).toBeTruthy();
   });
 
   test("requires a selfie to log in", async () => {

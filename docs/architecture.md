@@ -121,9 +121,11 @@ sequenceDiagram
     API-->>U: 422 ask for a retake (no account created)
   else auto_approved
     API->>DB: Create user verificationStatus=approved
-  else needs_review or face service down
+  else needs_review (woman below threshold, or borderline "male")
     API->>DB: Create user verificationStatus=pending_review
     API->>DB: Create AdminReviewQueue entry
+  else confident male, unconfirmed, or face service down
+    API-->>U: 403 GENDER_NOT_ELIGIBLE or 503 FACE_VERIFICATION_UNAVAILABLE (no account)
   end
   API->>DB: Store HMAC-hashed OTP with expiry
   API-->>U: 201 email verification required, no JWT yet
@@ -139,8 +141,9 @@ Decision rules (`face-service/app/verify.py`):
 | `no_face`, multiple faces, invalid image | Reject signup with a friendly retake message |
 | `auto_approved` (female and confidence >= threshold) | `verificationStatus = approved` |
 | `needs_review` (female below the confidence threshold) | `verificationStatus = pending_review` + review queue |
-| Male face at signup | Reject with `403 GENDER_NOT_ELIGIBLE`; no account, OTP or review entry |
-| Male face at login | Reject with `403 GENDER_NOT_ELIGIBLE`; no token issued |
+| Borderline male (confidence < `FACE_MALE_REJECT_THRESHOLD`) | `verificationStatus = pending_review` + review queue; prevents false rejections of women wearing a scarf, shawl or hijab |
+| Confident male at signup (confidence >= `FACE_MALE_REJECT_THRESHOLD`) | Reject with `403 GENDER_NOT_ELIGIBLE`; no account, OTP or review entry |
+| Confident male at login | Reject with `403 GENDER_NOT_ELIGIBLE`; no token issued |
 | Face service unavailable (signup) | Fail closed: `503 FACE_VERIFICATION_UNAVAILABLE`, no account |
 | Unclear gender at signup | Reject with `403 GENDER_NOT_ELIGIBLE`; no account |
 | Face service unavailable (login) | Fail closed: `503 FACE_VERIFICATION_UNAVAILABLE`, no token |
@@ -148,7 +151,8 @@ Decision rules (`face-service/app/verify.py`):
 
 `requireVerified` blocks booking, offers, payments, ratings, SOS and online status until
 `verificationStatus === approved`. Browsing and profile edits remain available while an
-account is under review. The UI never says "rejected" during signup; it says "under review".
+account is under review. A woman below the confidence threshold sees "Your account is under
+review"; a clear male or unconfirmed prediction sees the "Women only" message instead.
 
 ## 6. Ride negotiation and tracking flow
 
@@ -279,7 +283,7 @@ See [er-diagram.md](er-diagram.md) for the full schema and indexes.
 
 | Failure | Behaviour |
 |---|---|
-| Face service down or timeout | Account becomes `pending_review`; never auto-approved |
+| Face service down or timeout | Fail closed: signup and login return `503 FACE_VERIFICATION_UNAVAILABLE`; no account or token is created |
 | Face service returns 4xx | Signup fails with a retake message |
 | MongoDB unreachable | `/health` stays live, `/health/ready` returns 503; load balancer stops routing |
 | Redis unreachable | Backend logs the error; realtime degrades to per-pod delivery |

@@ -159,73 +159,125 @@ def _looks_like_no_face(message: str) -> bool:
     return ("face" in text and ("detect" in text or "found" in text)) or "no face" in text
 
 
-def analyze_gender(image_bgr: np.ndarray) -> list[dict[str, Any]]:
-    """Return DeepFace analysis records for each detected face."""
-
+def _import_deepface() -> Any:
     try:
         from deepface import DeepFace
     except Exception as exc:  # pragma: no cover - depends on installed runtime
         raise FaceServiceError("Face model runtime is unavailable.") from exc
+    return DeepFace
 
-    try:
-        results = DeepFace.analyze(
-            img_path=image_bgr,
-            actions=["gender"],
-            enforce_detection=True,
-            detector_backend=settings.detector_backend,
-            align=True,
-            silent=True,
-        )
-    except ValueError as exc:
-        if _looks_like_no_face(str(exc)):
-            raise NoFaceDetected("No face detected.") from exc
-        raise FaceServiceError("Face analysis failed.") from exc
-    except Exception as exc:  # pragma: no cover - depends on installed runtime
-        raise FaceServiceError("Face analysis failed.") from exc
 
-    analyses = _as_analysis_list(results)
-    if not analyses:
+def _detector_backends() -> tuple[str, ...]:
+    """Ordered detectors to try; a fallback rescues faces framed by scarves."""
+
+    backends: list[str] = []
+    for raw in settings.detector_backends or (settings.detector_backend,):
+        name = str(raw).strip().lower()
+        if name and name not in backends:
+            backends.append(name)
+    return tuple(backends or ("opencv",))
+
+
+def analyze_gender(image_bgr: np.ndarray) -> list[dict[str, Any]]:
+    """Return DeepFace analysis records for each detected face.
+
+    Detectors are tried in order. Head coverings, scarves and shawls often defeat
+    the plain Haar cascade, so a robust backend (YuNet) runs first and the Haar
+    detector is kept as a fallback. Without this, a valid selfie could be
+    reported as ``no_face``.
+    """
+
+    DeepFace = _import_deepface()
+
+    last_error: Exception | None = None
+    saw_miss = False
+
+    for backend in _detector_backends():
+        try:
+            results = DeepFace.analyze(
+                img_path=image_bgr,
+                actions=["gender"],
+                enforce_detection=True,
+                detector_backend=backend,
+                align=True,
+                silent=True,
+            )
+        except ValueError as exc:
+            if _looks_like_no_face(str(exc)):
+                logger.info("No face with detector=%s; trying the next detector.", backend)
+                saw_miss = True
+                continue
+            last_error = exc
+            logger.warning("Detector=%s rejected the image (%s).", backend, type(exc).__name__)
+            continue
+        except Exception as exc:  # pragma: no cover - depends on installed runtime
+            last_error = exc
+            logger.warning("Detector=%s failed (%s); trying the next detector.", backend, type(exc).__name__)
+            continue
+
+        analyses = _as_analysis_list(results)
+        if analyses:
+            return analyses
+        saw_miss = True
+
+    if saw_miss:
         raise NoFaceDetected("No face detected.")
-    return analyses
+    raise FaceServiceError("Face analysis failed.") from last_error
 
 
 def compute_embedding(image_bgr: np.ndarray) -> list[float]:
     """Compute a deterministic embedding for the single face in the image."""
 
-    try:
-        from deepface import DeepFace
-    except Exception as exc:  # pragma: no cover - depends on installed runtime
-        raise FaceServiceError("Face model runtime is unavailable.") from exc
+    DeepFace = _import_deepface()
 
-    try:
-        representations = DeepFace.represent(
-            img_path=image_bgr,
-            model_name=settings.face_model,
-            enforce_detection=True,
-            detector_backend=settings.detector_backend,
-            align=True,
-        )
-    except ValueError as exc:
-        if _looks_like_no_face(str(exc)):
-            raise NoFaceDetected("No face detected.") from exc
-        raise FaceServiceError("Embedding generation failed.") from exc
-    except Exception as exc:  # pragma: no cover - depends on installed runtime
-        raise FaceServiceError("Embedding generation failed.") from exc
+    last_error: Exception | None = None
+    saw_miss = False
 
-    representations = _as_analysis_list(representations)
-    if not representations:
+    for backend in _detector_backends():
+        try:
+            representations = DeepFace.represent(
+                img_path=image_bgr,
+                model_name=settings.face_model,
+                enforce_detection=True,
+                detector_backend=backend,
+                align=True,
+            )
+        except ValueError as exc:
+            if _looks_like_no_face(str(exc)):
+                logger.info("Embedding found no face with detector=%s; trying the next detector.", backend)
+                saw_miss = True
+                continue
+            last_error = exc
+            logger.warning("Embedding detector=%s rejected the image (%s).", backend, type(exc).__name__)
+            continue
+        except Exception as exc:  # pragma: no cover - depends on installed runtime
+            last_error = exc
+            logger.warning(
+                "Embedding detector=%s failed (%s); trying the next detector.",
+                backend,
+                type(exc).__name__,
+            )
+            continue
+
+        representations = _as_analysis_list(representations)
+        if not representations:
+            saw_miss = True
+            continue
+        if len(representations) > 1:
+            raise MultipleFacesDetected("More than one face detected.")
+
+        embedding = representations[0].get("embedding")
+        if not isinstance(embedding, (list, tuple)) or not embedding:
+            raise FaceServiceError("Embedding generation returned no vector.")
+
+        try:
+            return [round(float(value), 6) for value in embedding]
+        except (TypeError, ValueError) as exc:
+            raise FaceServiceError("Embedding generation returned an invalid vector.") from exc
+
+    if saw_miss:
         raise NoFaceDetected("No face detected.")
-    if len(representations) > 1:
-        raise MultipleFacesDetected("More than one face detected.")
-
-    embedding = representations[0].get("embedding")
-    if not isinstance(embedding, (list, tuple)) or not embedding:
-        raise FaceServiceError("Embedding generation returned no vector.")
-
-    try:
-        return [round(float(value), 6) for value in embedding]
-    except (TypeError, ValueError) as exc:
-        raise FaceServiceError("Embedding generation returned an invalid vector.") from exc
+    raise FaceServiceError("Embedding generation failed.") from last_error
 
 
 def _extract_gender(analysis: dict[str, Any]) -> tuple[str, float]:
@@ -316,14 +368,24 @@ def verify_selfie(
 
 
 def preload_models() -> None:
-    """Load the detector, gender model, and embedding model into memory."""
+    """Load the detectors, gender model, and embedding model into memory."""
 
     global _models_loaded
 
-    from deepface import DeepFace
+    DeepFace = _import_deepface()
 
     DeepFace.build_model("Gender", task="facial_attribute")
     DeepFace.build_model(settings.face_model, task="facial_recognition")
+
+    for backend in _detector_backends():
+        try:
+            DeepFace.build_model(backend, task="face_detector")
+        except Exception:  # pragma: no cover - depends on installed runtime
+            logger.warning(
+                "Detector=%s could not be preloaded; it will retry on first use.",
+                backend,
+            )
+
     _models_loaded = True
 
 

@@ -304,3 +304,104 @@ def test_decide_threshold():
     assert decide("female", 0.8499, 0.85) == "needs_review"
     assert decide("male", 1.0, 0.85) == "needs_review"
     assert decide("unknown", 1.0, 0.85) == "needs_review"
+
+
+class _FakeDeepFace:
+    """Stand-in for DeepFace that records which detector was tried per call."""
+
+    def __init__(self, analyze_by_backend, represent_by_backend=None):
+        self.analyze_by_backend = analyze_by_backend
+        self.represent_by_backend = represent_by_backend or {}
+        self.analyze_calls = []
+        self.represent_calls = []
+
+    def analyze(self, *, detector_backend, **_kwargs):
+        self.analyze_calls.append(detector_backend)
+        outcome = self.analyze_by_backend[detector_backend]
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    def represent(self, *, detector_backend, **_kwargs):
+        self.represent_calls.append(detector_backend)
+        outcome = self.represent_by_backend[detector_backend]
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+
+_NO_FACE = ValueError("Face could not be detected in the picture.")
+
+
+def test_analyze_gender_falls_back_when_scarf_defeats_first_detector(monkeypatch):
+    fake = _FakeDeepFace(
+        {"yunet": _NO_FACE, "opencv": [_analysis(95.0)]},
+    )
+    monkeypatch.setattr(verify_module, "_import_deepface", lambda: fake)
+    monkeypatch.setattr(verify_module, "_detector_backends", lambda: ("yunet", "opencv"))
+
+    analyses = verify_module.analyze_gender(object())
+
+    assert analyses == [_analysis(95.0)]
+    assert fake.analyze_calls == ["yunet", "opencv"]
+
+
+def test_analyze_gender_stops_at_first_detector_that_finds_a_face(monkeypatch):
+    fake = _FakeDeepFace(
+        {"yunet": [_analysis(93.0)], "opencv": [_analysis(50.0)]},
+    )
+    monkeypatch.setattr(verify_module, "_import_deepface", lambda: fake)
+    monkeypatch.setattr(verify_module, "_detector_backends", lambda: ("yunet", "opencv"))
+
+    analyses = verify_module.analyze_gender(object())
+
+    assert analyses == [_analysis(93.0)]
+    assert fake.analyze_calls == ["yunet"]
+
+
+def test_analyze_gender_raises_no_face_when_all_detectors_miss(monkeypatch):
+    fake = _FakeDeepFace({"yunet": _NO_FACE, "opencv": _NO_FACE})
+    monkeypatch.setattr(verify_module, "_import_deepface", lambda: fake)
+    monkeypatch.setattr(verify_module, "_detector_backends", lambda: ("yunet", "opencv"))
+
+    with pytest.raises(NoFaceDetected):
+        verify_module.analyze_gender(object())
+
+
+def test_analyze_gender_tolerates_unexpected_backend_failure(monkeypatch):
+    fake = _FakeDeepFace(
+        {"yunet": RuntimeError("bad model"), "opencv": [_analysis(95.0)]},
+    )
+    monkeypatch.setattr(verify_module, "_import_deepface", lambda: fake)
+    monkeypatch.setattr(verify_module, "_detector_backends", lambda: ("yunet", "opencv"))
+
+    analyses = verify_module.analyze_gender(object())
+
+    assert analyses == [_analysis(95.0)]
+    assert fake.analyze_calls == ["yunet", "opencv"]
+
+
+def test_analyze_gender_reports_service_error_when_every_backend_breaks(monkeypatch):
+    fake = _FakeDeepFace(
+        {"yunet": RuntimeError("bad model"), "opencv": RuntimeError("bad model")},
+    )
+    monkeypatch.setattr(verify_module, "_import_deepface", lambda: fake)
+    monkeypatch.setattr(verify_module, "_detector_backends", lambda: ("yunet", "opencv"))
+
+    with pytest.raises(FaceServiceError):
+        verify_module.analyze_gender(object())
+
+
+def test_embedding_falls_back_when_scarf_defeats_first_detector(monkeypatch):
+    fake = _FakeDeepFace(
+        {"yunet": _NO_FACE, "opencv": [_analysis(95.0)]},
+        represent_by_backend={"yunet": _NO_FACE, "opencv": [{"embedding": [0.1, 0.2]}]},
+    )
+    monkeypatch.setattr(verify_module, "_import_deepface", lambda: fake)
+    monkeypatch.setattr(verify_module, "_detector_backends", lambda: ("yunet", "opencv"))
+
+    embedding = verify_module.compute_embedding(object())
+
+    assert embedding == [0.1, 0.2]
+    assert fake.represent_calls == ["yunet", "opencv"]
+
